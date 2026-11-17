@@ -98,6 +98,8 @@ Route::middleware(['auth', 'active_account'])->group(function () {
     Route::post('/conversations/{conversation}/agreement/accept', [AgreementController::class, 'accept'])->name('conversations.agreement.accept');
     Route::post('/conversations/{conversation}/agreement/reject', [AgreementController::class, 'reject'])->name('conversations.agreement.reject');
     Route::post('/conversations/{conversation}/agreement/cancel', [AgreementController::class, 'cancel'])->name('conversations.agreement.cancel');
+    Route::post('/agreements/direct', [AgreementController::class, 'storeDirect'])->name('agreements.direct.store');
+    Route::get('/users/search', [ConversationController::class, 'searchUsers'])->name('users.search');
 
     // Checkout Marketplace & Detail Transaksi Kesepakatan
     Route::get('/marketplace/{listing}/checkout', [MarketplaceCheckoutController::class, 'review'])->name('marketplace.checkout.review');

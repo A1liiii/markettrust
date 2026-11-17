@@ -36,4 +36,3 @@ class RequestDisputeEvidenceRequest extends FormRequest
         ];
     }
 }
-

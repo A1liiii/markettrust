@@ -112,4 +112,3 @@ class ComplaintController extends Controller
         return $disk->download($evidence->file_url, $evidence->file_name);
     }
 }
-

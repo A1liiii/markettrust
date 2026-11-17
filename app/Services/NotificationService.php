@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Contracts\Services\NotificationServiceInterface;
 use App\Enums\NotificationEventType;
+use App\Events\NotificationCreated;
 use App\Models\Notification;
 
 class NotificationService implements NotificationServiceInterface
@@ -43,7 +44,7 @@ class NotificationService implements NotificationServiceInterface
             return $existing;
         }
 
-        return Notification::create([
+        $notification = Notification::create([
             'user_id' => $recipientUserId,
             'transaction_id' => $transactionId,
             'event_type' => $eventTypeStr,
@@ -51,6 +52,10 @@ class NotificationService implements NotificationServiceInterface
             'read_at' => null,
             'created_at' => now(),
         ]);
+
+        NotificationCreated::dispatch($notification);
+
+        return $notification;
     }
 
     /**

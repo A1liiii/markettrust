@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Contracts\Services\PaymentServiceInterface;
 use App\Enums\TransactionStatus;
 use App\Models\KeepObligation;
+use App\Models\ProductVariant;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -59,12 +60,16 @@ class TransactionController extends Controller
         }
 
         $transactions = $query->paginate(10)->withQueryString();
+        $availableVariants = ProductVariant::with(['product.category'])
+            ->where('is_active', true)
+            ->get();
 
         return view('transactions.index', [
             'transactions' => $transactions,
             'currentRole' => $role,
             'currentStatus' => $status,
             'user' => $user,
+            'availableVariants' => $availableVariants,
         ]);
     }
 
