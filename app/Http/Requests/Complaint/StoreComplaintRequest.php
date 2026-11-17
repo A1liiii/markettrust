@@ -46,4 +46,3 @@ class StoreComplaintRequest extends FormRequest
         ];
     }
 }
-

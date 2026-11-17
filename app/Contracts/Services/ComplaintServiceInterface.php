@@ -50,4 +50,3 @@ interface ComplaintServiceInterface
         string $decisionReason
     ): Complaint;
 }
-

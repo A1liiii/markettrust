@@ -4,12 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Contracts\Services\AgreementServiceInterface;
 use App\Contracts\Services\ConversationServiceInterface;
+use App\Enums\AgreementStatus;
 use App\Http\Requests\Agreement\AcceptAgreementRequest;
 use App\Http\Requests\Agreement\CancelAgreementRequest;
 use App\Http\Requests\Agreement\ProposeAgreementRequest;
+use App\Http\Requests\Agreement\ProposeDirectAgreementRequest;
 use App\Http\Requests\Agreement\RejectAgreementRequest;
 use App\Http\Requests\Agreement\ReviseAgreementRequest;
 use App\Models\Conversation;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use InvalidArgumentException;
@@ -47,6 +50,68 @@ class AgreementController extends Controller
                     'agreement_id' => $agreement->agreement_id,
                     'revision_no' => $agreement->revision_no,
                     'status' => $agreement->status->value ?? (string) $agreement->status,
+                ], 201);
+            }
+
+            return redirect()->route('conversations.show', $conversation)
+                ->with('success', 'Usulan kesepakatan (Rev #1) berhasil diajukan! Menunggu tinjauan pihak lawan.');
+        } catch (InvalidArgumentException|LogicException $e) {
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+
+            return back()->with('warning', $e->getMessage());
+        }
+    }
+
+    /**
+     * Ajukan kesepakatan langsung dengan pengguna target dari menu Transaksi.
+     */
+    public function storeDirect(ProposeDirectAgreementRequest $request): JsonResponse|RedirectResponse
+    {
+        $user = auth()->user();
+        $targetUserId = (int) $request->validated('target_user_id');
+        $targetUser = User::findOrFail($targetUserId);
+
+        [$oneId, $twoId] = $this->conversationService->getCanonicalParticipants($user->user_id, $targetUser->user_id);
+
+        $conversation = Conversation::where('participant_one_id', $oneId)
+            ->where('participant_two_id', $twoId)
+            ->whereNull('listing_id')
+            ->where(function ($q): void {
+                $q->whereNull('agreement_id')
+                    ->orWhereHas('agreement', function ($sub): void {
+                        $sub->where('status', AgreementStatus::CANCELLED->value);
+                    });
+            })
+            ->latest('conversation_id')
+            ->first();
+
+        if (! $conversation) {
+            $conversation = Conversation::create([
+                'participant_one_id' => $oneId,
+                'participant_two_id' => $twoId,
+                'created_at' => now(),
+            ]);
+        }
+
+        try {
+            $agreement = $this->agreementService->proposeFromConversation(
+                $conversation,
+                $user,
+                $request->validated()
+            );
+
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Usulan kesepakatan berhasil diajukan.',
+                    'conversation_id' => $conversation->conversation_id,
+                    'agreement_id' => $agreement->agreement_id,
+                    'redirect_url' => route('conversations.show', $conversation),
                 ], 201);
             }
 

@@ -378,34 +378,101 @@
                     </div>
                 </div>
             @endif
-        </div>
-    @elseif(!$conversation->listing)
-        <!-- Propose Agreement Callout CTA Banner (Diposisikan Persis di Atas Input Pesan) -->
-        <div class="glass-card p-3.5 sm:p-4 mb-4 border border-indigo-200/60 bg-gradient-to-r from-indigo-50/60 via-white to-purple-50/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 w-full min-w-0 overflow-hidden">
-            <div class="flex items-center gap-3 min-w-0 flex-1">
-                <div class="w-10 h-10 rounded-xl bg-indigo-600/10 text-indigo-700 flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                    </svg>
+
+            <!-- Footer Action Buttons: Tolak | Terima di Bawah Sheet Agreement -->
+            @if($agrStatus === 'DRAFT')
+                <div class="mt-4 pt-3.5 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50/70 -mx-4 -mb-4 sm:-mx-5 sm:-mb-5 p-3.5 sm:p-4 rounded-b-2xl">
+                    <div class="text-xs">
+                        @if($myAccepted)
+                            <div class="inline-flex items-center gap-1.5 text-amber-800 font-medium bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200/70">
+                                <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                                <span>Menunggu tanggapan dari @<span>{{ $isBuyer ? ($agr->seller?->username ?? 'Penjual') : ($agr->buyer?->username ?? 'Pembeli') }}</span></span>
+                            </div>
+                        @else
+                            <div class="inline-flex items-center gap-1.5 text-indigo-800 font-medium bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200/70">
+                                <span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
+                                <span>Periksa klausul kesepakatan di atas lalu putuskan persetujuan:</span>
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 justify-end">
+                        <button type="button"
+                                id="btn-bottom-reject"
+                                class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white transition cursor-pointer flex items-center gap-1.5 shadow-2xs hover:scale-105">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            <span>Tolak</span>
+                        </button>
+                        <button type="button"
+                                id="btn-bottom-revise"
+                                class="px-3 py-1.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 text-xs font-semibold text-slate-700 transition cursor-pointer">
+                            ✎ Revisi
+                        </button>
+                        @if(!$myAccepted)
+                            <button type="button"
+                                    id="btn-bottom-accept"
+                                    class="text-xs py-1.5 px-3.5 rounded-xl font-bold inline-flex items-center gap-1.5 shadow-xs hover:scale-105 transition cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                <span>Terima (Setujui)</span>
+                            </button>
+                        @endif
+                        <button type="button"
+                                id="btn-bottom-cancel"
+                                class="px-2.5 py-1.5 rounded-xl border border-slate-300 hover:border-rose-300 hover:bg-rose-50 text-xs font-semibold text-slate-600 hover:text-rose-700 transition cursor-pointer"
+                                title="Batalkan/akhiri proses kesepakatan transaksi">
+                            ⊘ Akhiri
+                        </button>
+                    </div>
                 </div>
-                <div class="min-w-0 flex-1">
-                    <h4 class="text-xs sm:text-sm font-bold text-slate-900">Ingin bertransaksi dengan aman?</h4>
-                    <p class="text-[11px] text-slate-600">Ajukan data kesepakatan transaksi rekber agar dana pembayaran terlindungi sampai pesanan diserahkan.</p>
+            @elseif($agrStatus === 'FINALIZED')
+                <div class="mt-4 pt-3.5 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-emerald-50/60 -mx-4 -mb-4 sm:-mx-5 sm:-mb-5 p-3.5 sm:p-4 rounded-b-2xl">
+                    <div class="flex items-center gap-2 text-xs font-bold text-emerald-800">
+                        <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        <span>Kesepakatan telah disetujui (Final). Transaksi rekber aktif.</span>
+                    </div>
+                    @if($agr->transaction)
+                        <a href="{{ route('transactions.show', $agr->transaction) }}"
+                           class="glass-btn-primary text-xs py-1.5 px-3.5 rounded-xl font-bold inline-flex items-center gap-1.5 shadow-sm hover:scale-105 transition">
+                            <span>Arahkan ke Detail Transaksi #{{ $agr->transaction->transaction_id }}</span>
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                        </a>
+                    @endif
                 </div>
-            </div>
-            <button type="button"
-                    id="btn-open-propose-modal"
-                    class="glass-btn-primary text-xs py-2 px-3.5 rounded-xl font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs hover:scale-105 transition">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                </svg>
-                <span>Ajukan Kesepakatan</span>
-            </button>
+            @endif
         </div>
     @endif
 
     <!-- Message Input Box with Template Dropdown & Attachment Picker -->
     <div class="glass-panel p-3 sm:p-4">
+        @php
+            $hasActiveAgr = $conversation->agreement && !in_array($conversation->agreement->status instanceof \App\Enums\AgreementStatus ? $conversation->agreement->status->value : (string)$conversation->agreement->status, ['CANCELLED']);
+        @endphp
+
+        @if(!$hasActiveAgr && ($conversation->post_id || !$conversation->listing_id))
+            <!-- Tombol Buat Kesepakatan di Atas Chat Template Pesan Pas -->
+            <div class="mb-3 pb-2.5 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-7 h-7 rounded-xl bg-indigo-600/10 text-indigo-700 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                    </div>
+                    <div class="text-xs min-w-0">
+                        <span class="font-bold text-slate-800">Negosiasi forum telah sepakat?</span>
+                        <span class="text-slate-500 hidden sm:inline"> Buka lembar kesepakatan rekber di chat ini agar dana aman.</span>
+                    </div>
+                </div>
+                <button type="button"
+                        id="btn-open-propose-modal"
+                        class="glass-btn-primary text-xs py-1.5 px-3.5 rounded-xl font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs hover:scale-105 transition self-start sm:self-auto">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>Buat Kesepakatan</span>
+                </button>
+            </div>
+        @endif
+
         <!-- Quick Message Templates (TC-DM-03) -->
         <div class="mb-2.5 flex items-center justify-between text-xs">
             <div class="relative inline-block text-left" id="template-dropdown-wrapper">
@@ -942,16 +1009,91 @@ document.addEventListener('DOMContentLoaded', function() {
         btnOpenAccept.addEventListener('click', () => openModal('modal-accept-agreement'));
     }
 
+    const btnBottomAccept = document.getElementById('btn-bottom-accept');
+    if (btnBottomAccept) {
+        btnBottomAccept.addEventListener('click', () => openModal('modal-accept-agreement'));
+    }
+
     // 4. Reject Modal
     const btnOpenReject = document.getElementById('btn-open-reject-modal');
     if (btnOpenReject) {
         btnOpenReject.addEventListener('click', () => openModal('modal-reject-agreement'));
     }
 
+    const btnBottomReject = document.getElementById('btn-bottom-reject');
+    if (btnBottomReject) {
+        btnBottomReject.addEventListener('click', () => openModal('modal-reject-agreement'));
+    }
+
     // 5. Cancel Modal (Akhiri Agreement)
     const btnOpenCancel = document.getElementById('btn-open-cancel-modal');
     if (btnOpenCancel) {
         btnOpenCancel.addEventListener('click', () => openModal('modal-cancel-agreement'));
+    }
+
+    const btnBottomCancel = document.getElementById('btn-bottom-cancel');
+    if (btnBottomCancel) {
+        btnBottomCancel.addEventListener('click', () => openModal('modal-cancel-agreement'));
+    }
+
+    const btnBottomRevise = document.getElementById('btn-bottom-revise');
+    if (btnBottomRevise) {
+        btnBottomRevise.addEventListener('click', () => {
+            openModal('modal-revise-agreement');
+            setupLiveFeeCalculation('revise-base-price', 'fee_type', 'revise-fee-amount', 'revise-buyer-total', 'revise-seller-net');
+        });
+    }
+
+    // Review Step in Propose Agreement Modal
+    const btnToReview = document.getElementById('btn-propose-review-step');
+    const btnBackToInput = document.getElementById('btn-propose-back-to-input');
+    const stepInputs = document.getElementById('propose-step-inputs');
+    const stepReview = document.getElementById('propose-step-review');
+
+    if (btnToReview && stepInputs && stepReview) {
+        btnToReview.addEventListener('click', function() {
+            const form = document.getElementById('form-propose-agreement');
+            if (form && !form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            const role = form.querySelector('input[name="role"]:checked')?.value === 'BUYER' ? 'Pembeli (Buyer)' : 'Penjual (Seller)';
+            const variantSel = document.getElementById('propose-variant');
+            const variantText = variantSel?.options[variantSel.selectedIndex]?.text || '-';
+            const title = document.getElementById('propose-item-title')?.value || '-';
+            const desc = document.getElementById('propose-item-desc')?.value || '-';
+            const price = document.getElementById('propose-base-price')?.value || '0';
+            const feeType = form.querySelector('input[name="fee_type"]:checked')?.value || 'EXCLUDE';
+            const feeAmt = document.getElementById('propose-fee-amount')?.textContent || 'Rp 0';
+            const buyerTot = document.getElementById('propose-buyer-total')?.textContent || 'Rp 0';
+            const sellerNet = document.getElementById('propose-seller-net')?.textContent || 'Rp 0';
+            const methodSel = document.getElementById('propose-delivery-method');
+            const methodText = methodSel?.options[methodSel.selectedIndex]?.text || '-';
+            const minutes = document.getElementById('propose-delivery-minutes')?.value || '60';
+            const note = document.getElementById('propose-note')?.value || '-';
+
+            document.getElementById('review-role').textContent = role;
+            document.getElementById('review-variant').textContent = variantText;
+            document.getElementById('review-title').textContent = title;
+            document.getElementById('review-desc').textContent = desc;
+            document.getElementById('review-price').textContent = 'Rp ' + Number(price).toLocaleString('id-ID');
+            document.getElementById('review-fee').textContent = feeAmt + ' (' + feeType + ')';
+            document.getElementById('review-buyer-total').textContent = buyerTot;
+            document.getElementById('review-seller-net').textContent = sellerNet;
+            document.getElementById('review-delivery').textContent = methodText + ' (' + minutes + ' Menit)';
+            document.getElementById('review-note').textContent = note.trim() || 'Tidak ada catatan tambahan';
+
+            stepInputs.classList.add('hidden');
+            stepReview.classList.remove('hidden');
+        });
+
+        if (btnBackToInput) {
+            btnBackToInput.addEventListener('click', function() {
+                stepReview.classList.add('hidden');
+                stepInputs.classList.remove('hidden');
+            });
+        }
     }
 });
 </script>
@@ -976,165 +1118,233 @@ document.addEventListener('DOMContentLoaded', function() {
             </button>
         </div>
 
-        <form action="{{ route('conversations.agreement.store', $conversation->conversation_id) }}" method="POST" class="mt-4 space-y-3.5 text-xs">
+        <form id="form-propose-agreement" action="{{ route('conversations.agreement.store', $conversation->conversation_id) }}" method="POST" class="mt-4 text-xs">
             @csrf
 
-            <!-- Pemilihan Peran -->
-            <div>
-                <label class="block font-bold text-slate-700 mb-1.5">Saya bertindak sebagai: <span class="text-rose-500">*</span></label>
-                <div class="grid grid-cols-2 gap-2">
-                    <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 cursor-pointer transition">
-                        <input type="radio" name="role" value="BUYER" checked class="text-indigo-600 focus:ring-indigo-500">
-                        <div>
-                            <div class="font-bold text-slate-800">Pembeli (Buyer)</div>
-                            <div class="text-[10px] text-slate-500">Membayar dana ke rekber</div>
-                        </div>
-                    </label>
-                    <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 cursor-pointer transition">
-                        <input type="radio" name="role" value="SELLER" class="text-indigo-600 focus:ring-indigo-500">
-                        <div>
-                            <div class="font-bold text-slate-800">Penjual (Seller)</div>
-                            <div class="text-[10px] text-slate-500">Menyerahkan hasil item</div>
-                        </div>
-                    </label>
-                </div>
-            </div>
-
-            <!-- Varian Produk Digital (Katalog R1/R2) -->
-            <div>
-                <label for="propose-variant" class="block font-bold text-slate-700 mb-1">Pilih Produk & Varian Digital: <span class="text-rose-500">*</span></label>
-                <select name="variant_id" id="propose-variant" required class="glass-input text-xs w-full py-2 px-3">
-                    <option value="">-- Pilih Varian Produk Digital --</option>
-                    @foreach($availableVariants as $v)
-                        <option value="{{ $v->variant_id }}">
-                            {{ $v->product?->product_name }} &bull; {{ $v->variant_name }} ({{ $v->product?->category?->category_name }})
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <!-- Judul Item -->
-            <div>
-                <label for="propose-item-title" class="block font-bold text-slate-700 mb-1">Judul Item Kesepakatan: <span class="text-rose-500">*</span></label>
-                <input type="text"
-                       name="item_title"
-                       id="propose-item-title"
-                       required
-                       maxlength="150"
-                       value="{{ $conversation->post?->title ?? '' }}"
-                       placeholder="Contoh: Akun Digital MLBB Mythic Glory 100+ Skin"
-                       class="glass-input text-xs w-full py-2 px-3">
-            </div>
-
-            <!-- Deskripsi / Janji Hasil -->
-            <div>
-                <label for="propose-item-desc" class="block font-bold text-slate-700 mb-1">Rincian Hasil yang Dijanjikan: <span class="text-rose-500">*</span></label>
-                <textarea name="item_description"
-                          id="propose-item-desc"
-                          required
-                          rows="3"
-                          placeholder="Jelaskan spesifikasi detail, kredensial, atau bentuk hasil penyerahan yang disepakati..."
-                          class="glass-input text-xs w-full py-2 px-3 resize-none">{{ $conversation->post?->content ?? '' }}</textarea>
-            </div>
-
-            <!-- Harga Dasar & Mode Fee -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Step 1: Input Data Form -->
+            <div id="propose-step-inputs" class="space-y-3.5">
+                <!-- Pemilihan Peran -->
                 <div>
-                    <label for="propose-base-price" class="block font-bold text-slate-700 mb-1">Harga Dasar (Rp): <span class="text-rose-500">*</span></label>
-                    <input type="number"
-                           name="base_price"
-                           id="propose-base-price"
-                           required
-                           min="5000"
-                           step="1000"
-                           value="{{ $conversation->post?->price_offer ? (int)$conversation->post->price_offer : 50000 }}"
-                           class="glass-input text-xs w-full py-2 px-3 font-semibold">
-                    <span class="text-[10px] text-slate-400 mt-0.5 block">Minimal Rp 5.000</span>
-                </div>
-
-                <div>
-                    <label class="block font-bold text-slate-700 mb-1">Mode Pembebanan Fee: <span class="text-rose-500">*</span></label>
-                    <div class="space-y-1 mt-1">
-                        <label class="flex items-center gap-1.5 cursor-pointer">
-                            <input type="radio" name="fee_type" value="EXCLUDE" checked class="text-indigo-600 focus:ring-indigo-500">
-                            <span class="font-semibold text-slate-700">EXCLUDE</span>
-                            <span class="text-[10px] text-slate-500">(Ditanggung Pembeli)</span>
+                    <label class="block font-bold text-slate-700 mb-1.5">Saya bertindak sebagai: <span class="text-rose-500">*</span></label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 cursor-pointer transition">
+                            <input type="radio" name="role" value="BUYER" checked class="text-indigo-600 focus:ring-indigo-500">
+                            <div>
+                                <div class="font-bold text-slate-800">Pembeli (Buyer)</div>
+                                <div class="text-[10px] text-slate-500">Membayar dana ke rekber</div>
+                            </div>
                         </label>
-                        <label class="flex items-center gap-1.5 cursor-pointer">
-                            <input type="radio" name="fee_type" value="INCLUDE" class="text-indigo-600 focus:ring-indigo-500">
-                            <span class="font-semibold text-slate-700">INCLUDE</span>
-                            <span class="text-[10px] text-slate-500">(Dipotong dari Penjual)</span>
+                        <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 cursor-pointer transition">
+                            <input type="radio" name="role" value="SELLER" class="text-indigo-600 focus:ring-indigo-500">
+                            <div>
+                                <div class="font-bold text-slate-800">Penjual (Seller)</div>
+                                <div class="text-[10px] text-slate-500">Menyerahkan hasil item</div>
+                            </div>
                         </label>
                     </div>
                 </div>
-            </div>
 
-            <!-- Realtime Fee Calculation Preview Card -->
-            <div class="p-3 rounded-2xl bg-gradient-to-r from-indigo-50/70 via-purple-50/50 to-slate-50 border border-indigo-200/80">
-                <div class="flex items-center justify-between pb-1.5 border-b border-indigo-200/50 text-[10px] uppercase font-bold text-indigo-700 tracking-wider">
-                    <span>Pratinjau Kalkulasi Resmi (SKPL)</span>
-                    <span class="font-mono text-indigo-500">Live Preview</span>
-                </div>
-                <div class="mt-2 grid grid-cols-3 gap-2 text-center">
-                    <div class="p-1.5 rounded-xl bg-white/80 border border-slate-200/60">
-                        <div class="text-[10px] text-slate-500">Biaya Platform</div>
-                        <div id="propose-fee-amount" class="font-bold text-slate-800 text-xs sm:text-sm mt-0.5">Rp 0</div>
-                    </div>
-                    <div class="p-1.5 rounded-xl bg-indigo-600/10 border border-indigo-200/80">
-                        <div class="text-[10px] text-indigo-700 font-semibold">Total Pembeli</div>
-                        <div id="propose-buyer-total" class="font-bold text-indigo-900 text-xs sm:text-sm mt-0.5">Rp 0</div>
-                    </div>
-                    <div class="p-1.5 rounded-xl bg-emerald-600/10 border border-emerald-200/80">
-                        <div class="text-[10px] text-emerald-700 font-semibold">Hak Bersih Penjual</div>
-                        <div id="propose-seller-net" class="font-bold text-emerald-900 text-xs sm:text-sm mt-0.5">Rp 0</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Ketentuan Penyerahan -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- Varian Produk Digital (Katalog R1/R2) -->
                 <div>
-                    <label for="propose-delivery-method" class="block font-bold text-slate-700 mb-1">Metode Penyerahan: <span class="text-rose-500">*</span></label>
-                    <select name="delivery_method" id="propose-delivery-method" required class="glass-input text-xs w-full py-2 px-3">
-                        <option value="DIRECT_CHAT" selected>Melalui Chat Transaksi</option>
-                        <option value="INSTANT">Pengiriman Otomatis (Instan)</option>
+                    <label for="propose-variant" class="block font-bold text-slate-700 mb-1">Pilih Produk & Varian Digital: <span class="text-rose-500">*</span></label>
+                    <select name="variant_id" id="propose-variant" required class="glass-input text-xs w-full py-2 px-3">
+                        <option value="">-- Pilih Varian Produk Digital --</option>
+                        @foreach($availableVariants as $v)
+                            <option value="{{ $v->variant_id }}">
+                                {{ $v->product?->product_name }} &bull; {{ $v->variant_name }} ({{ $v->product?->category?->category_name }})
+                            </option>
+                        @endforeach
                     </select>
                 </div>
+
+                <!-- Judul Item -->
                 <div>
-                    <label for="propose-delivery-minutes" class="block font-bold text-slate-700 mb-1">Batas Waktu Penyerahan: <span class="text-rose-500">*</span></label>
-                    <div class="flex items-center gap-1.5">
+                    <label for="propose-item-title" class="block font-bold text-slate-700 mb-1">Judul Item Kesepakatan: <span class="text-rose-500">*</span></label>
+                    <input type="text"
+                           name="item_title"
+                           id="propose-item-title"
+                           required
+                           maxlength="150"
+                           value="{{ $conversation->post?->title ?? '' }}"
+                           placeholder="Contoh: Akun Digital MLBB Mythic Glory 100+ Skin"
+                           class="glass-input text-xs w-full py-2 px-3">
+                </div>
+
+                <!-- Deskripsi / Janji Hasil -->
+                <div>
+                    <label for="propose-item-desc" class="block font-bold text-slate-700 mb-1">Rincian Hasil yang Dijanjikan: <span class="text-rose-500">*</span></label>
+                    <textarea name="item_description"
+                              id="propose-item-desc"
+                              required
+                              rows="3"
+                              placeholder="Jelaskan spesifikasi detail, kredensial, atau bentuk hasil penyerahan yang disepakati..."
+                              class="glass-input text-xs w-full py-2 px-3 resize-none">{{ $conversation->post?->content ?? '' }}</textarea>
+                </div>
+
+                <!-- Harga Dasar & Mode Fee -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="propose-base-price" class="block font-bold text-slate-700 mb-1">Harga Dasar (Rp): <span class="text-rose-500">*</span></label>
                         <input type="number"
-                               name="delivery_within_minutes"
-                               id="propose-delivery-minutes"
+                               name="base_price"
+                               id="propose-base-price"
                                required
-                               min="1"
-                               max="10080"
-                               value="60"
-                               class="glass-input text-xs w-full py-2 px-3">
-                        <span class="text-slate-500 shrink-0 font-medium">Menit</span>
+                               min="5000"
+                               step="1000"
+                               value="{{ $conversation->post?->price_offer ? (int)$conversation->post->price_offer : 50000 }}"
+                               class="glass-input text-xs w-full py-2 px-3 font-semibold">
+                        <span class="text-[10px] text-slate-400 mt-0.5 block">Minimal Rp 5.000</span>
                     </div>
+
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Mode Pembebanan Fee: <span class="text-rose-500">*</span></label>
+                        <div class="space-y-1 mt-1">
+                            <label class="flex items-center gap-1.5 cursor-pointer">
+                                <input type="radio" name="fee_type" value="EXCLUDE" checked class="text-indigo-600 focus:ring-indigo-500">
+                                <span class="font-semibold text-slate-700">EXCLUDE</span>
+                                <span class="text-[10px] text-slate-500">(Ditanggung Pembeli)</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer">
+                                <input type="radio" name="fee_type" value="INCLUDE" class="text-indigo-600 focus:ring-indigo-500">
+                                <span class="font-semibold text-slate-700">INCLUDE</span>
+                                <span class="text-[10px] text-slate-500">(Dipotong dari Penjual)</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Realtime Fee Calculation Preview Card -->
+                <div class="p-3 rounded-2xl bg-gradient-to-r from-indigo-50/70 via-purple-50/50 to-slate-50 border border-indigo-200/80">
+                    <div class="flex items-center justify-between pb-1.5 border-b border-indigo-200/50 text-[10px] uppercase font-bold text-indigo-700 tracking-wider">
+                        <span>Pratinjau Kalkulasi Resmi (SKPL)</span>
+                        <span class="font-mono text-indigo-500">Live Preview</span>
+                    </div>
+                    <div class="mt-2 grid grid-cols-3 gap-2 text-center">
+                        <div class="p-1.5 rounded-xl bg-white/80 border border-slate-200/60">
+                            <div class="text-[10px] text-slate-500">Biaya Platform</div>
+                            <div id="propose-fee-amount" class="font-bold text-slate-800 text-xs sm:text-sm mt-0.5">Rp 0</div>
+                        </div>
+                        <div class="p-1.5 rounded-xl bg-indigo-600/10 border border-indigo-200/80">
+                            <div class="text-[10px] text-indigo-700 font-semibold">Total Pembeli</div>
+                            <div id="propose-buyer-total" class="font-bold text-indigo-900 text-xs sm:text-sm mt-0.5">Rp 0</div>
+                        </div>
+                        <div class="p-1.5 rounded-xl bg-emerald-600/10 border border-emerald-200/80">
+                            <div class="text-[10px] text-emerald-700 font-semibold">Hak Bersih Penjual</div>
+                            <div id="propose-seller-net" class="font-bold text-emerald-900 text-xs sm:text-sm mt-0.5">Rp 0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ketentuan Penyerahan -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="propose-delivery-method" class="block font-bold text-slate-700 mb-1">Metode Penyerahan: <span class="text-rose-500">*</span></label>
+                        <select name="delivery_method" id="propose-delivery-method" required class="glass-input text-xs w-full py-2 px-3">
+                            <option value="DIRECT_CHAT" selected>Melalui Chat Transaksi</option>
+                            <option value="INSTANT">Pengiriman Otomatis (Instan)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="propose-delivery-minutes" class="block font-bold text-slate-700 mb-1">Batas Waktu Penyerahan: <span class="text-rose-500">*</span></label>
+                        <div class="flex items-center gap-1.5">
+                            <input type="number"
+                                   name="delivery_within_minutes"
+                                   id="propose-delivery-minutes"
+                                   required
+                                   min="1"
+                                   max="10080"
+                                   value="60"
+                                   class="glass-input text-xs w-full py-2 px-3">
+                            <span class="text-slate-500 shrink-0 font-medium">Menit</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Catatan Tambahan (Opsional) -->
+                <div>
+                    <label for="propose-note" class="block font-bold text-slate-700 mb-1">Catatan Tambahan (Opsional):</label>
+                    <input type="text"
+                           name="agreement_note"
+                           id="propose-note"
+                           maxlength="1000"
+                           placeholder="Contoh: Penyerahan akun lengkap dengan email pertamanya."
+                           class="glass-input text-xs w-full py-2 px-3">
+                </div>
+
+                <!-- Footer Buttons Step 1 -->
+                <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+                    <button type="button" data-close-modal="modal-propose-agreement" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="button" id="btn-propose-review-step" class="glass-btn-primary py-2 px-4 font-bold rounded-xl cursor-pointer shadow-sm hover:scale-[1.02] transition inline-flex items-center gap-1.5">
+                        <span>Periksa & Konfirmasi Data</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                    </button>
                 </div>
             </div>
 
-            <!-- Catatan Tambahan (Opsional) -->
-            <div>
-                <label for="propose-note" class="block font-bold text-slate-700 mb-1">Catatan Tambahan (Opsional):</label>
-                <input type="text"
-                       name="agreement_note"
-                       id="propose-note"
-                       maxlength="1000"
-                       placeholder="Contoh: Penyerahan akun lengkap dengan email pertamanya."
-                       class="glass-input text-xs w-full py-2 px-3">
-            </div>
+            <!-- Step 2: Konfirmasi / Check Data Kesepakatan -->
+            <div id="propose-step-review" class="hidden space-y-3.5 text-xs">
+                <div class="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200/80">
+                    <div class="flex items-center gap-2 text-indigo-900 font-bold text-xs mb-1">
+                        <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <span>Konfirmasi Rincian Lembar Kesepakatan</span>
+                    </div>
+                    <p class="text-[11px] text-indigo-700">Periksa kembali data di bawah ini sebelum mengirim usulan resmi ke pihak lawan transaksi.</p>
+                </div>
 
-            <!-- Footer Buttons -->
-            <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
-                <button type="button" data-close-modal="modal-propose-agreement" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold cursor-pointer">
-                    Batal
-                </button>
-                <button type="submit" class="glass-btn-primary py-2 px-4 font-bold rounded-xl cursor-pointer shadow-sm hover:scale-[1.02] transition">
-                    Ajukan Kesepakatan (Rev #1)
-                </button>
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-slate-700">
+                    <div class="flex items-center justify-between pb-1.5 border-b border-slate-200/70">
+                        <span class="text-slate-500">Peran Pengaju:</span>
+                        <span id="review-role" class="font-bold text-slate-900">-</span>
+                    </div>
+                    <div class="flex items-center justify-between pb-1.5 border-b border-slate-200/70">
+                        <span class="text-slate-500">Produk & Varian:</span>
+                        <span id="review-variant" class="font-semibold text-slate-800 text-right truncate max-w-[240px]">-</span>
+                    </div>
+                    <div class="flex items-center justify-between pb-1.5 border-b border-slate-200/70">
+                        <span class="text-slate-500">Judul Item:</span>
+                        <span id="review-title" class="font-bold text-slate-900 text-right truncate max-w-[240px]">-</span>
+                    </div>
+                    <div class="pb-1.5 border-b border-slate-200/70">
+                        <span class="text-slate-500 block mb-0.5">Deskripsi / Janji Hasil:</span>
+                        <p id="review-desc" class="text-[11px] text-slate-800 bg-white p-2 rounded-xl border border-slate-200/70 break-words line-clamp-3">-</p>
+                    </div>
+                    <div class="flex items-center justify-between pb-1.5 border-b border-slate-200/70">
+                        <span class="text-slate-500">Harga Dasar:</span>
+                        <span id="review-price" class="font-bold text-slate-900">-</span>
+                    </div>
+                    <div class="flex items-center justify-between pb-1.5 border-b border-slate-200/70">
+                        <span class="text-slate-500">Biaya Platform (SKPL):</span>
+                        <span id="review-fee" class="font-medium text-slate-700">-</span>
+                    </div>
+                    <div class="flex items-center justify-between pb-1.5 border-b border-slate-200/70 text-indigo-700 font-bold">
+                        <span>Total Bayar Pembeli:</span>
+                        <span id="review-buyer-total">-</span>
+                    </div>
+                    <div class="flex items-center justify-between pb-1.5 border-b border-slate-200/70 text-emerald-700 font-semibold">
+                        <span>Hak Bersih Penjual:</span>
+                        <span id="review-seller-net">-</span>
+                    </div>
+                    <div class="flex items-center justify-between pb-1.5 border-b border-slate-200/70">
+                        <span class="text-slate-500">Penyerahan Item:</span>
+                        <span id="review-delivery" class="font-medium text-slate-800">-</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block mb-0.5">Catatan Tambahan:</span>
+                        <span id="review-note" class="text-[11px] text-slate-600 italic">-</span>
+                    </div>
+                </div>
+
+                <!-- Footer Buttons Step 2 -->
+                <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+                    <button type="button" id="btn-propose-back-to-input" class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold cursor-pointer">
+                        &lsaquo; Ubah / Koreksi
+                    </button>
+                    <button type="submit" id="btn-propose-final-submit" class="glass-btn-primary py-2 px-4 font-bold rounded-xl cursor-pointer shadow-sm hover:scale-[1.02] transition">
+                        Konfirmasi & Ajukan Usulan (Rev #1)
+                    </button>
+                </div>
             </div>
         </form>
     </div>

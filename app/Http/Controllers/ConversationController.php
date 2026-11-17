@@ -8,6 +8,7 @@ use App\Models\ForumPost;
 use App\Models\Listing;
 use App\Models\Message;
 use App\Models\ProductVariant;
+use App\Models\User;
 use App\Services\ConversationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -78,6 +79,38 @@ class ConversationController extends Controller
 
         return view('conversations.index', [
             'conversations' => $conversations,
+        ]);
+    }
+
+    /**
+     * Cari pengguna untuk inisiasi percakapan / kesepakatan langsung.
+     */
+    public function searchUsers(Request $request): JsonResponse
+    {
+        $currentUserId = auth()->id();
+        $query = trim((string) $request->query('q', ''));
+
+        if (mb_strlen($query) < 1) {
+            return response()->json(['users' => []]);
+        }
+
+        $users = User::query()
+            ->where('user_id', '!=', $currentUserId)
+            ->where('account_status', 'ACTIVE')
+            ->where(function ($q) use ($query) {
+                $q->where('username', 'like', "%{$query}%")
+                    ->orWhere('email', 'like', "%{$query}%");
+            })
+            ->limit(10)
+            ->get(['user_id', 'username', 'email', 'avatar_url']);
+
+        return response()->json([
+            'users' => $users->map(fn (User $u) => [
+                'user_id' => $u->user_id,
+                'username' => $u->username,
+                'email' => $u->email,
+                'avatar_url' => $u->avatar_url,
+            ]),
         ]);
     }
 
@@ -171,6 +204,14 @@ class ConversationController extends Controller
 
             $messagesData = $conversation->messages->map(fn ($msg) => $this->formatMessageJson($msg, $user->user_id));
 
+            $postVariantId = $post->variant_id;
+            if (! $postVariantId && $post->category_code) {
+                $matchedVariant = ProductVariant::where('is_active', true)
+                    ->whereHas('product.category', fn ($q) => $q->where('category_code', $post->category_code))
+                    ->first();
+                $postVariantId = $matchedVariant?->variant_id;
+            }
+
             return response()->json([
                 'conversation_id' => $conversation->conversation_id,
                 'other_user' => [
@@ -181,21 +222,39 @@ class ConversationController extends Controller
                     'post_id' => $post->post_id,
                     'title' => $post->title,
                     'category_code' => $post->category_code,
+                    'variant_id' => $postVariantId,
                     'price_offer' => $post->price_offer ? number_format($post->price_offer, 0, ',', '.') : null,
+                    'raw_price' => $post->price_offer ? (float) $post->price_offer : null,
+                ],
+                'context' => [
+                    'type' => 'FORUM',
+                    'title' => $post->title,
+                    'price' => $post->price_offer ? 'Rp '.number_format($post->price_offer, 0, ',', '.') : null,
+                    'raw_price' => $post->price_offer ? (float) $post->price_offer : null,
+                    'variant_id' => $postVariantId,
                 ],
                 'agreement' => $conversation->agreement ? [
                     'agreement_id' => $conversation->agreement->agreement_id,
                     'status' => $conversation->agreement->status->value ?? (string) $conversation->agreement->status,
                     'revision_no' => $conversation->agreement->revision_no,
                     'item_title' => $conversation->agreement->item_title,
+                    'item_description' => $conversation->agreement->item_description,
                     'base_price' => (float) $conversation->agreement->base_price,
                     'buyer_total' => (float) $conversation->agreement->buyer_total,
                     'seller_net' => (float) $conversation->agreement->seller_net,
                     'fee_amount' => (float) $conversation->agreement->fee_amount,
                     'fee_type' => $conversation->agreement->fee_type->value ?? (string) $conversation->agreement->fee_type,
+                    'delivery_method' => $conversation->agreement->delivery_method,
+                    'delivery_within_minutes' => $conversation->agreement->delivery_within_minutes,
+                    'buyer_id' => $conversation->agreement->buyer_id,
+                    'seller_id' => $conversation->agreement->seller_id,
+                    'buyer_accepted_at' => $conversation->agreement->buyer_accepted_at,
+                    'seller_accepted_at' => $conversation->agreement->seller_accepted_at,
+                    'rejection_reason' => $conversation->agreement->rejection_reason,
                     'transaction_id' => $conversation->agreement->transaction?->transaction_id,
                 ] : null,
                 'messages' => $messagesData,
+                'current_user_id' => $user->user_id,
                 'full_url' => route('conversations.show', $conversation->conversation_id),
                 'send_url' => route('conversations.messages.send', $conversation->conversation_id),
                 'sync_url' => route('conversations.sync', $conversation->conversation_id),
@@ -240,6 +299,15 @@ class ConversationController extends Controller
         if (request()->wantsJson() || request()->ajax()) {
             $messagesData = $conversation->messages->map(fn ($msg) => $this->formatMessageJson($msg, $user->user_id));
 
+            $postVariantId = $conversation->post?->variant_id;
+            if (! $postVariantId && $conversation->post?->category_code) {
+                $matchedVariant = ProductVariant::where('is_active', true)
+                    ->whereHas('product.category', fn ($q) => $q->where('category_code', $conversation->post->category_code))
+                    ->first();
+                $postVariantId = $matchedVariant?->variant_id;
+            }
+            $contextVariantId = $conversation->listing?->variant_id ?? $postVariantId ?? $conversation->agreement?->variant_id;
+
             return response()->json([
                 'conversation_id' => $conversation->conversation_id,
                 'other_user' => [
@@ -252,22 +320,31 @@ class ConversationController extends Controller
                     'type' => $conversation->listing ? 'MARKETPLACE' : ($conversation->post ? 'FORUM' : ($conversation->agreement ? 'AGREEMENT' : 'DIRECT')),
                     'title' => $conversation->listing?->title ?? $conversation->post?->title ?? ($conversation->agreement ? 'Agreement #'.$conversation->agreement->agreement_id : 'Percakapan Pribadi'),
                     'price' => $conversation->listing ? 'Rp '.number_format($conversation->listing->price, 0, ',', '.') : ($conversation->post?->price_offer ? 'Rp '.number_format($conversation->post->price_offer, 0, ',', '.') : null),
+                    'raw_price' => $conversation->listing ? (float) $conversation->listing->price : ($conversation->post?->price_offer ? (float) $conversation->post->price_offer : null),
+                    'variant_id' => $contextVariantId,
                 ],
                 'agreement' => $conversation->agreement ? [
                     'agreement_id' => $conversation->agreement->agreement_id,
                     'status' => $conversation->agreement->status->value ?? (string) $conversation->agreement->status,
                     'revision_no' => $conversation->agreement->revision_no,
                     'item_title' => $conversation->agreement->item_title,
+                    'item_description' => $conversation->agreement->item_description,
                     'base_price' => (float) $conversation->agreement->base_price,
                     'buyer_total' => (float) $conversation->agreement->buyer_total,
                     'seller_net' => (float) $conversation->agreement->seller_net,
                     'fee_amount' => (float) $conversation->agreement->fee_amount,
                     'fee_type' => $conversation->agreement->fee_type->value ?? (string) $conversation->agreement->fee_type,
+                    'delivery_method' => $conversation->agreement->delivery_method,
+                    'delivery_within_minutes' => $conversation->agreement->delivery_within_minutes,
                     'buyer_id' => $conversation->agreement->buyer_id,
                     'seller_id' => $conversation->agreement->seller_id,
+                    'buyer_accepted_at' => $conversation->agreement->buyer_accepted_at,
+                    'seller_accepted_at' => $conversation->agreement->seller_accepted_at,
+                    'rejection_reason' => $conversation->agreement->rejection_reason,
                     'transaction_id' => $conversation->agreement->transaction?->transaction_id,
                 ] : null,
                 'messages' => $messagesData,
+                'current_user_id' => $user->user_id,
                 'full_url' => route('conversations.show', $conversation->conversation_id),
                 'send_url' => route('conversations.messages.send', $conversation->conversation_id),
                 'sync_url' => route('conversations.sync', $conversation->conversation_id),

@@ -53,6 +53,22 @@ class ForumService
      */
     public function createPost(User $user, array $data, ?array $uploadedFiles = null): ForumPost
     {
+        $category = $data['category_code'];
+        $variantId = $category === 'GENERAL' ? null : ($data['variant_id'] ?? null);
+
+        // Deduplikasi: hindari postingan ganda akibat spam submit dalam jendela 10 detik
+        $existing = ForumPost::where('author_id', $user->user_id)
+            ->where('category_code', $category)
+            ->where('title', $data['title'])
+            ->where('content', $data['content'])
+            ->where('created_at', '>=', now()->subSeconds(10))
+            ->latest('post_id')
+            ->first();
+
+        if ($existing) {
+            return $existing;
+        }
+
         $imageUrls = [];
 
         if (! empty($uploadedFiles)) {
@@ -69,9 +85,6 @@ class ForumService
                 throw $e;
             }
         }
-
-        $category = $data['category_code'];
-        $variantId = $category === 'GENERAL' ? null : ($data['variant_id'] ?? null);
 
         return ForumPost::create([
             'author_id' => $user->user_id,

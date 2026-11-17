@@ -36,4 +36,3 @@ class DecideDisputeRequest extends FormRequest
         ];
     }
 }
-

@@ -1,5 +1,12 @@
 <!-- Global Floating Chat Widget Experience (MarketTrust Bubble Pop UI) -->
 @auth
+@php
+    $drawerVariants = \App\Models\ProductVariant::with(['product.category'])
+        ->where('is_active', true)
+        ->whereHas('product', fn ($q) => $q->where('is_active', true))
+        ->orderBy('variant_name', 'asc')
+        ->get();
+@endphp
 <!-- 1. Floating Action Bubble Launcher (Sudut Kanan Bawah) -->
 <div id="global-dm-floating-launcher"
      class="fixed bottom-6 right-6 z-40 transition-all duration-400 ease-[cubic-bezier(0.16,1,0.3,1)]"
@@ -171,25 +178,301 @@
             <div id="global-dm-context-price" class="text-[10px] font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded-lg shrink-0"></div>
         </div>
 
-        <!-- Agreement Ribbon (Jika percakapan memiliki kesepakatan transaksi) -->
-        <div id="global-dm-agreement-ribbon" class="hidden mx-2.5 mt-1.5 p-2 rounded-2xl bg-gradient-to-r from-indigo-50/90 via-purple-50/50 to-white border border-indigo-200/80 shadow-2xs items-center justify-between gap-2 shrink-0">
-            <div class="flex items-center gap-2 min-w-0">
-                <div class="w-6 h-6 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                    </svg>
-                </div>
-                <div class="min-w-0">
-                    <div class="flex items-center gap-1.5">
-                        <span id="global-dm-agreement-status" class="font-bold text-[8px] uppercase px-1 py-0.2 rounded bg-indigo-100 text-indigo-800 inline-block">DRAFT</span>
-                        <span id="global-dm-agreement-rev" class="font-mono text-[8px] text-slate-500">Rev #1</span>
+        <!-- Active Agreement Card (Jika percakapan memiliki kesepakatan transaksi) -->
+        <div id="global-dm-agreement-card" class="hidden mx-2.5 mt-2 p-3 rounded-2xl bg-gradient-to-br from-white via-indigo-50/40 to-purple-50/40 border border-indigo-200/90 shadow-sm shrink-0 space-y-2.5">
+            <!-- Header: Status, Rev, and Title -->
+            <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <div class="w-7 h-7 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
                     </div>
-                    <h4 id="global-dm-agreement-title" class="text-[10px] font-semibold text-slate-800 truncate"></h4>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 mb-0.5">
+                            <span id="global-dm-agreement-status" class="font-bold text-[9px] uppercase px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-800 border border-indigo-200/70 inline-block">DRAFT</span>
+                            <span id="global-dm-agreement-rev" class="font-mono text-[9px] text-slate-500 font-semibold">Rev #1</span>
+                        </div>
+                        <h4 id="global-dm-agreement-title" class="text-xs font-bold text-slate-900 truncate"></h4>
+                    </div>
+                </div>
+                <a id="global-dm-agreement-action-link" href="#" class="glass-btn-primary text-[9px] py-1 px-2 rounded-lg font-bold shrink-0">
+                    Buka Halaman Penuh
+                </a>
+            </div>
+
+            <!-- Item & Financial Breakdown -->
+            <div class="p-2 rounded-xl bg-white/80 border border-slate-200/70 text-[10px] space-y-1">
+                <div class="flex items-center justify-between text-slate-600">
+                    <span>Harga Transaksi:</span>
+                    <span id="global-dm-agr-display-price" class="font-bold text-slate-900">Rp 0</span>
+                </div>
+                <div class="flex items-center justify-between text-slate-600">
+                    <span>Biaya Rekber:</span>
+                    <span id="global-dm-agr-display-fee" class="font-semibold text-slate-700">Rp 0</span>
+                </div>
+                <div class="flex items-center justify-between text-slate-600">
+                    <span>Total Pembeli:</span>
+                    <span id="global-dm-agr-display-total" class="font-bold text-indigo-700">Rp 0</span>
+                </div>
+                <div class="flex items-center justify-between text-slate-600 pt-1 border-t border-slate-100">
+                    <span>Metode & Batas:</span>
+                    <span id="global-dm-agr-display-delivery" class="text-slate-700 font-medium">-</span>
                 </div>
             </div>
-            <a id="global-dm-agreement-action-link" href="#" class="glass-btn-primary text-[9px] py-1 px-2 rounded-lg font-bold shrink-0">
-                Buka Kesepakatan
-            </a>
+
+            <!-- Rejection Alert (If Rejected) -->
+            <div id="global-dm-agr-rejection-box" class="hidden p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[10px] space-y-0.5">
+                <div class="font-bold flex items-center gap-1 text-rose-700">
+                    <svg class="w-3 h-3 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                    <span>Kesepakatan Ditolak</span>
+                </div>
+                <p id="global-dm-agr-rejection-text" class="text-rose-700 break-words font-medium"></p>
+            </div>
+
+            <!-- Footer Action Buttons: Tolak | Terima di bawah sheet kesepakatan -->
+            <div id="global-dm-agr-action-area" class="pt-1.5 border-t border-indigo-100/80">
+                <!-- If DRAFT: Recipient actions (Tolak | Terima) -->
+                <div id="global-dm-agr-recipient-actions" class="hidden space-y-1.5">
+                    <div class="text-[9px] text-slate-500 font-medium flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse"></span>
+                        <span>Konfirmasi kesepakatan transaksi:</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button"
+                                id="global-dm-card-btn-reject"
+                                class="w-full py-1.5 px-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1 shadow-xs hover:scale-[1.02]">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            <span>Tolak</span>
+                        </button>
+                        <button type="button"
+                                id="global-dm-card-btn-accept"
+                                class="w-full py-1.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1 shadow-xs hover:scale-[1.02]">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                            <span>Terima</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- If DRAFT: Proposer waiting state -->
+                <div id="global-dm-agr-proposer-waiting" class="hidden flex items-center justify-between text-[10px] text-amber-800 bg-amber-50/90 border border-amber-200/80 p-2 rounded-xl">
+                    <span class="flex items-center gap-1.5 font-semibold">
+                        <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                        <span>Menunggu respon pihak lawan</span>
+                    </span>
+                    <button type="button" id="global-dm-card-btn-cancel" class="text-rose-600 hover:underline text-[9px] font-bold">Batalkan</button>
+                </div>
+
+                <!-- If FINALIZED: Link to transaction -->
+                <div id="global-dm-agr-finalized-area" class="hidden">
+                    <a id="global-dm-agr-tx-link" href="#" class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-sm text-center">
+                        <span>Arahkan ke Detail Transaksi</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                    </a>
+                </div>
+
+                <!-- If REJECTED: Option to propose again -->
+                <div id="global-dm-agr-rejected-actions" class="hidden">
+                    <button type="button" id="global-dm-agr-repropose-btn" class="w-full py-1.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                        <span>Ajukan Kesepakatan Baru</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Inline Rejection Form Area (When Tolak is clicked) -->
+            <div id="global-dm-reject-input-area" class="hidden p-2.5 rounded-xl bg-rose-50/95 border border-rose-200 text-rose-900 space-y-2">
+                <div class="flex items-center justify-between text-[11px] font-bold text-rose-800">
+                    <span>Sebutkan Alasan Penolakan:</span>
+                    <button type="button" id="global-dm-cancel-reject-box-btn" class="text-slate-400 hover:text-slate-600 text-xs">✕</button>
+                </div>
+                <textarea id="global-dm-reject-reason-input"
+                          rows="2"
+                          placeholder="Tulis alasan penolakan (misal: harga kurang cocok, ingin waktu pengiriman lebih cepat)..."
+                          class="w-full p-2 text-xs bg-white rounded-lg border border-rose-300 focus:ring-1 focus:ring-rose-500 focus:outline-none"></textarea>
+                <div class="flex justify-end gap-1.5">
+                    <button type="button" id="global-dm-dismiss-reject-btn" class="px-2 py-1 text-[10px] rounded-lg border border-slate-200 bg-white text-slate-600 font-semibold hover:bg-slate-50 cursor-pointer">Batal</button>
+                    <button type="button" id="global-dm-submit-reject-btn" class="px-3 py-1 text-[10px] rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold shadow-xs cursor-pointer">Kirim Penolakan</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- In-Chat Agreement Sheet Form (Collapsible inside Thread View) -->
+        <div id="global-dm-inchat-sheet" class="hidden mx-2 mt-1.5 p-2.5 rounded-2xl bg-white border border-indigo-200 shadow-md shrink-0 space-y-1.5 max-h-[72vh] overflow-y-auto z-20">
+            <!-- Sheet Header (Ultra Compact) -->
+            <div class="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <div class="w-5 h-5 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <h4 class="text-[11px] font-bold text-slate-900 leading-none">Lembar Kesepakatan</h4>
+                        <p class="text-[8px] text-slate-400 mt-0.5 truncate">Isi rincian transaksi rekber di dalam chat ini</p>
+                    </div>
+                </div>
+                <button type="button" id="global-dm-close-inchat-sheet-btn" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer" title="Tutup">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- STEP 1: Input Form (Compact) -->
+            <div id="global-dm-sheet-step-1" class="space-y-1.5 text-[10px]">
+                <!-- Role Toggle (Compact Segmented) -->
+                <div>
+                    <div class="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-slate-100 border border-slate-200/80">
+                        <label class="flex items-center justify-center gap-1.5 py-1 px-2 rounded-md cursor-pointer text-[10px] font-semibold text-slate-700 has-[:checked]:bg-white has-[:checked]:text-indigo-700 has-[:checked]:shadow-2xs transition">
+                            <input type="radio" name="global_dm_sheet_role" value="BUYER" checked class="text-indigo-600 w-3 h-3">
+                            <span>Saya Pembeli</span>
+                        </label>
+                        <label class="flex items-center justify-center gap-1.5 py-1 px-2 rounded-md cursor-pointer text-[10px] font-semibold text-slate-700 has-[:checked]:bg-white has-[:checked]:text-indigo-700 has-[:checked]:shadow-2xs transition">
+                            <input type="radio" name="global_dm_sheet_role" value="SELLER" class="text-indigo-600 w-3 h-3">
+                            <span>Saya Penjual</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Product Variant Select (Auto-filled from Forum Post) -->
+                <div>
+                    <label for="global-dm-sheet-variant" class="block text-[9px] font-bold text-slate-600 mb-0.5 flex items-center justify-between">
+                        <span>Varian Produk Digital:</span>
+                        <span class="text-indigo-600 font-normal text-[8px] flex items-center gap-0.5">
+                            <svg class="w-2.5 h-2.5 text-indigo-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                            Otomatis terisi
+                        </span>
+                    </label>
+                    <select id="global-dm-sheet-variant" class="glass-input text-[10px] w-full py-1 px-2 rounded-lg font-medium leading-tight">
+                        @if(isset($drawerVariants) && $drawerVariants->isNotEmpty())
+                            @foreach($drawerVariants as $v)
+                                <option value="{{ $v->variant_id }}" data-price="{{ (float)$v->price_base }}" data-name="{{ $v->variant_name }}">
+                                    {{ $v->variant_name }} ({{ $v->product?->name ?? 'Produk' }}) - Rp {{ number_format($v->price_base, 0, ',', '.') }}
+                                </option>
+                            @endforeach
+                        @endif
+                    </select>
+                </div>
+
+                <!-- Item Title -->
+                <div>
+                    <label for="global-dm-sheet-title" class="block text-[9px] font-bold text-slate-600 mb-0.5">Judul Kesepakatan:</label>
+                    <input type="text" id="global-dm-sheet-title" placeholder="Contoh: 1120 VP Valorant Legal Fast" class="glass-input text-[10px] w-full py-1 px-2 rounded-lg">
+                </div>
+
+                <!-- Item Description -->
+                <div>
+                    <label for="global-dm-sheet-desc" class="block text-[9px] font-bold text-slate-600 mb-0.5">Rincian & Ketentuan:</label>
+                    <textarea id="global-dm-sheet-desc" rows="1" placeholder="Ketentuan spesifikasi, akun, garansi..." class="glass-input text-[10px] w-full py-1 px-2 rounded-lg resize-none"></textarea>
+                </div>
+
+                <!-- Delivery Method & Minutes Grid -->
+                <div class="grid grid-cols-2 gap-1.5">
+                    <div>
+                        <label for="global-dm-sheet-delivery-method" class="block text-[9px] font-bold text-slate-600 mb-0.5">Penyerahan:</label>
+                        <select id="global-dm-sheet-delivery-method" class="glass-input text-[9px] w-full py-1 px-1.5 rounded-lg">
+                            <option value="DIRECT_CHAT">Chat DM</option>
+                            <option value="INSTANT">Instant Code</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="global-dm-sheet-delivery-time" class="block text-[9px] font-bold text-slate-600 mb-0.5">Estimasi (Menit):</label>
+                        <input type="number" id="global-dm-sheet-delivery-time" value="60" min="1" max="10080" class="glass-input text-[9px] w-full py-1 px-1.5 rounded-lg">
+                    </div>
+                </div>
+
+                <!-- Price & Fee Type Grid -->
+                <div class="grid grid-cols-2 gap-1.5">
+                    <div>
+                        <label for="global-dm-sheet-price" class="block text-[9px] font-bold text-slate-600 mb-0.5">Harga Dasar (Rp):</label>
+                        <input type="number" id="global-dm-sheet-price" min="5000" step="1000" placeholder="50000" class="glass-input text-[10px] font-bold text-slate-900 w-full py-1 px-2 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-[9px] font-bold text-slate-600 mb-0.5">Beban Biaya Rekber:</label>
+                        <div class="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-slate-100 border border-slate-200/80">
+                            <label class="flex items-center justify-center gap-1 py-0.5 px-1 rounded cursor-pointer text-[8px] font-semibold text-slate-700 has-[:checked]:bg-white has-[:checked]:text-indigo-700 has-[:checked]:shadow-2xs transition">
+                                <input type="radio" name="global_dm_sheet_fee" value="EXCLUDE" checked class="text-indigo-600 w-2.5 h-2.5">
+                                <span>Pembeli</span>
+                            </label>
+                            <label class="flex items-center justify-center gap-1 py-0.5 px-1 rounded cursor-pointer text-[8px] font-semibold text-slate-700 has-[:checked]:bg-white has-[:checked]:text-indigo-700 has-[:checked]:shadow-2xs transition">
+                                <input type="radio" name="global_dm_sheet_fee" value="INCLUDE" class="text-indigo-600 w-2.5 h-2.5">
+                                <span>Penjual</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Fee Preview (Ultra Sleek 3-Column Bar) -->
+                <div class="p-1.5 rounded-xl bg-gradient-to-r from-indigo-50/80 via-slate-50 to-purple-50/70 border border-indigo-100 grid grid-cols-3 gap-1 text-center shadow-2xs">
+                    <div>
+                        <span class="text-slate-500 block text-[8px] uppercase tracking-wider font-semibold">Fee (1.5%)</span>
+                        <span id="global-dm-sheet-fee-calc" class="font-bold text-slate-800 text-[10px]">Rp 0</span>
+                    </div>
+                    <div class="border-x border-slate-200/60 px-1">
+                        <span class="text-indigo-600 block text-[8px] uppercase tracking-wider font-semibold">Total Bayar</span>
+                        <span id="global-dm-sheet-buyer-calc" class="font-bold text-indigo-700 text-[10px]">Rp 0</span>
+                    </div>
+                    <div>
+                        <span class="text-emerald-600 block text-[8px] uppercase tracking-wider font-semibold">Net Penjual</span>
+                        <span id="global-dm-sheet-seller-calc" class="font-bold text-emerald-700 text-[10px]">Rp 0</span>
+                    </div>
+                </div>
+
+                <!-- Next button to Step 2 Review -->
+                <div class="pt-0.5">
+                    <button type="button" id="global-dm-sheet-to-step2-btn" class="w-full py-1.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[10px] transition flex items-center justify-center gap-1 shadow-xs cursor-pointer hover:scale-[1.01]">
+                        <span>Periksa & Konfirmasi Data</span>
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- STEP 2: Konfirmasi / Check Data (Compact) -->
+            <div id="global-dm-sheet-step-2" class="hidden space-y-1.5 text-[10px]">
+                <div class="p-2 rounded-xl bg-indigo-50/80 border border-indigo-200/80 text-indigo-900 text-[10px]">
+                    <div class="font-bold flex items-center gap-1 mb-0.5">
+                        <svg class="w-3 h-3 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <span>Konfirmasi Data Kesepakatan</span>
+                    </div>
+                    <p class="text-[9px] text-indigo-700 leading-tight">Periksa rincian sebelum diajukan ke pihak lawan.</p>
+                </div>
+
+                <div class="p-2 rounded-xl bg-slate-50 border border-slate-200 text-[9px] space-y-1">
+                    <div class="flex justify-between pb-0.5 border-b border-slate-200/60">
+                        <span class="text-slate-500">Peran:</span>
+                        <span id="global-dm-review-role" class="font-bold text-slate-800">Pembeli</span>
+                    </div>
+                    <div class="flex justify-between pb-0.5 border-b border-slate-200/60">
+                        <span class="text-slate-500">Judul Item:</span>
+                        <span id="global-dm-review-title" class="font-semibold text-slate-800 truncate max-w-[170px]">-</span>
+                    </div>
+                    <div class="flex justify-between pb-0.5 border-b border-slate-200/60">
+                        <span class="text-slate-500">Harga Pokok:</span>
+                        <span id="global-dm-review-price" class="font-bold text-slate-800">Rp 0</span>
+                    </div>
+                    <div class="flex justify-between pb-0.5 border-b border-slate-200/60">
+                        <span class="text-slate-500">Total Pembayaran:</span>
+                        <span id="global-dm-review-total" class="font-bold text-indigo-700">Rp 0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Penyerahan:</span>
+                        <span id="global-dm-review-delivery" class="text-slate-700 font-medium">-</span>
+                    </div>
+                </div>
+
+                <label class="flex items-start gap-1.5 p-1.5 rounded-lg bg-slate-50 border border-slate-200/80 cursor-pointer text-[9px] text-slate-700">
+                    <input type="checkbox" id="global-dm-review-check" class="rounded text-indigo-600 mt-0.5 w-3 h-3">
+                    <span class="leading-tight">Saya menyatakan data di atas sudah benar dan siap diajukan.</span>
+                </label>
+
+                <div class="flex items-center gap-1.5 pt-0.5">
+                    <button type="button" id="global-dm-sheet-back-step1-btn" class="w-1/3 py-1.5 px-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-[10px] cursor-pointer">
+                        Kembali
+                    </button>
+                    <button type="button" id="global-dm-sheet-submit-btn" disabled class="w-2/3 py-1.5 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-[10px] transition flex items-center justify-center gap-1 shadow-xs cursor-pointer">
+                        <span>Ajukan Kesepakatan</span>
+                    </button>
+                </div>
+            </div>
         </div>
 
         <!-- Chat Stream (Message Bubbles) -->
@@ -219,6 +502,18 @@
 
         <!-- Bottom Controls & Input Area -->
         <div class="p-2.5 border-t border-slate-200/80 bg-white/95 backdrop-blur-md shrink-0">
+            <!-- Action Bar Above Template Pesan: Button Buat Kesepakatan -->
+            <div id="global-dm-agreement-trigger-bar" class="hidden mb-2">
+                <button type="button"
+                        id="global-dm-btn-open-agreement-sheet"
+                        class="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm transition cursor-pointer hover:shadow-md">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    <span>Buat Kesepakatan</span>
+                </button>
+            </div>
+
             <!-- Quick Message Templates -->
             <div class="mb-1.5 flex items-center justify-between text-xs">
                 <div class="relative inline-block text-left" id="global-dm-template-wrapper">
@@ -382,6 +677,9 @@ document.addEventListener('DOMContentLoaded', function() {
     let lastMessageId = 0;
     let syncTimer = null;
     let isSubmitting = false;
+    let currentAgreementData = null;
+    let currentThreadData = null;
+    let currentFeeCalculated = { base_price: 0, fee_amount: 0, buyer_total: 0, seller_net: 0 };
 
     // Helper functions for drawer in-page error alert
     function showDrawerError(msg) {
@@ -641,31 +939,97 @@ document.addEventListener('DOMContentLoaded', function() {
                 threadContext.classList.add('hidden');
             }
 
-            // Agreement Ribbon
-            const agreementRibbon = document.getElementById('global-dm-agreement-ribbon');
+            // Agreement UI Handling in Drawer
+            const agreementCard = document.getElementById('global-dm-agreement-card');
             const agreementStatus = document.getElementById('global-dm-agreement-status');
             const agreementRev = document.getElementById('global-dm-agreement-rev');
             const agreementTitle = document.getElementById('global-dm-agreement-title');
             const agreementAction = document.getElementById('global-dm-agreement-action-link');
+            const triggerBar = document.getElementById('global-dm-agreement-trigger-bar');
+            const inchatSheet = document.getElementById('global-dm-inchat-sheet');
 
-            if (agreementRibbon) {
-                if (data.agreement) {
-                    agreementStatus.textContent = data.agreement.status;
-                    agreementRev.textContent = `Rev #${data.agreement.revision_no}`;
-                    agreementTitle.textContent = data.agreement.item_title;
-                    if (data.agreement.status === 'FINALIZED' && data.agreement.transaction_id) {
-                        agreementAction.href = `/transactions/${data.agreement.transaction_id}`;
-                        agreementAction.textContent = 'Buka Transaksi';
-                    } else {
-                        agreementAction.href = data.full_url;
-                        agreementAction.textContent = 'Buka Kesepakatan';
+            const displayPrice = document.getElementById('global-dm-agr-display-price');
+            const displayFee = document.getElementById('global-dm-agr-display-fee');
+            const displayTotal = document.getElementById('global-dm-agr-display-total');
+            const displayDelivery = document.getElementById('global-dm-agr-display-delivery');
+
+            const recipientActions = document.getElementById('global-dm-agr-recipient-actions');
+            const proposerWaiting = document.getElementById('global-dm-agr-proposer-waiting');
+            const finalizedArea = document.getElementById('global-dm-agr-finalized-area');
+            const rejectedActions = document.getElementById('global-dm-agr-rejected-actions');
+            const rejectionBox = document.getElementById('global-dm-agr-rejection-box');
+            const rejectionText = document.getElementById('global-dm-agr-rejection-text');
+            const rejectInputArea = document.getElementById('global-dm-reject-input-area');
+            const txLink = document.getElementById('global-dm-agr-tx-link');
+
+            currentAgreementData = data.agreement;
+            currentThreadData = data;
+
+            if (rejectInputArea) rejectInputArea.classList.add('hidden');
+            if (inchatSheet) inchatSheet.classList.add('hidden');
+
+            if (data.agreement && data.agreement.status !== 'CANCELLED') {
+                if (triggerBar) triggerBar.classList.add('hidden');
+                if (agreementCard) {
+                    agreementCard.classList.remove('hidden');
+                    if (agreementStatus) agreementStatus.textContent = data.agreement.status;
+                    if (agreementRev) agreementRev.textContent = `Rev #${data.agreement.revision_no}`;
+                    if (agreementTitle) agreementTitle.textContent = data.agreement.item_title;
+                    if (agreementAction) agreementAction.href = data.full_url;
+
+                    if (displayPrice) displayPrice.textContent = 'Rp ' + Number(data.agreement.base_price).toLocaleString('id-ID');
+                    if (displayFee) displayFee.textContent = 'Rp ' + Number(data.agreement.fee_amount).toLocaleString('id-ID');
+                    if (displayTotal) displayTotal.textContent = 'Rp ' + Number(data.agreement.buyer_total).toLocaleString('id-ID');
+                    if (displayDelivery) {
+                        const methodLabel = data.agreement.delivery_method === 'INSTANT' ? 'Instant Code' : 'Chat DM';
+                        displayDelivery.textContent = `${methodLabel} (${data.agreement.delivery_within_minutes} menit)`;
                     }
-                    agreementRibbon.classList.remove('hidden');
-                    agreementRibbon.classList.add('flex');
-                } else {
-                    agreementRibbon.classList.add('hidden');
-                    agreementRibbon.classList.remove('flex');
+
+                    if (data.agreement.status === 'DRAFT') {
+                        const isBuyer = data.current_user_id === data.agreement.buyer_id;
+                        const isSeller = data.current_user_id === data.agreement.seller_id;
+                        const myAccepted = (isBuyer && data.agreement.buyer_accepted_at) || (isSeller && data.agreement.seller_accepted_at);
+
+                        if (!myAccepted) {
+                            if (recipientActions) recipientActions.classList.remove('hidden');
+                            if (proposerWaiting) proposerWaiting.classList.add('hidden');
+                        } else {
+                            if (recipientActions) recipientActions.classList.add('hidden');
+                            if (proposerWaiting) proposerWaiting.classList.remove('hidden');
+                        }
+                        if (finalizedArea) finalizedArea.classList.add('hidden');
+                        if (rejectedActions) rejectedActions.classList.add('hidden');
+                        if (rejectionBox) rejectionBox.classList.add('hidden');
+                    } else if (data.agreement.status === 'FINALIZED') {
+                        if (recipientActions) recipientActions.classList.add('hidden');
+                        if (proposerWaiting) proposerWaiting.classList.add('hidden');
+                        if (finalizedArea) finalizedArea.classList.remove('hidden');
+                        if (rejectedActions) rejectedActions.classList.add('hidden');
+                        if (rejectionBox) rejectionBox.classList.add('hidden');
+                        if (txLink && data.agreement.transaction_id) {
+                            txLink.href = `/transactions/${data.agreement.transaction_id}`;
+                        }
+                    } else if (data.agreement.status === 'REJECTED') {
+                        if (recipientActions) recipientActions.classList.add('hidden');
+                        if (proposerWaiting) proposerWaiting.classList.add('hidden');
+                        if (finalizedArea) finalizedArea.classList.add('hidden');
+                        if (rejectedActions) rejectedActions.classList.remove('hidden');
+                        if (rejectionBox) {
+                            rejectionBox.classList.remove('hidden');
+                            if (rejectionText) rejectionText.textContent = data.agreement.rejection_reason || 'Pihak lawan menolak usulan kesepakatan ini.';
+                        }
+                    } else {
+                        if (recipientActions) recipientActions.classList.add('hidden');
+                        if (proposerWaiting) proposerWaiting.classList.add('hidden');
+                        if (finalizedArea) finalizedArea.classList.add('hidden');
+                        if (rejectedActions) rejectedActions.classList.add('hidden');
+                        if (rejectionBox) rejectionBox.classList.add('hidden');
+                    }
                 }
+            } else {
+                if (agreementCard) agreementCard.classList.add('hidden');
+                // Tampilkan tombol Buat Kesepakatan jika belum ada agreement aktif
+                if (triggerBar) triggerBar.classList.remove('hidden');
             }
 
             // Render Messages
@@ -1021,6 +1385,501 @@ document.addEventListener('DOMContentLoaded', function() {
     if (lightboxModal) {
         lightboxModal.addEventListener('click', function(e) {
             if (e.target === lightboxModal) window.closeDmImageLightbox();
+        });
+    }
+
+    // ==========================================
+    // IN-CHAT AGREEMENT SHEET & ACTION LOGIC
+    // ==========================================
+    const btnOpenAgreementSheet = document.getElementById('global-dm-btn-open-agreement-sheet');
+    const inchatSheet = document.getElementById('global-dm-inchat-sheet');
+    const closeInchatSheetBtn = document.getElementById('global-dm-close-inchat-sheet-btn');
+
+    const sheetStep1 = document.getElementById('global-dm-sheet-step-1');
+    const sheetStep2 = document.getElementById('global-dm-sheet-step-2');
+    const toStep2Btn = document.getElementById('global-dm-sheet-to-step2-btn');
+    const backToStep1Btn = document.getElementById('global-dm-sheet-back-step1-btn');
+    const submitAgreementBtn = document.getElementById('global-dm-sheet-submit-btn');
+    const reviewCheck = document.getElementById('global-dm-review-check');
+
+    const sheetVariantSelect = document.getElementById('global-dm-sheet-variant');
+    const sheetTitleInput = document.getElementById('global-dm-sheet-title');
+    const sheetDescInput = document.getElementById('global-dm-sheet-desc');
+    const sheetDeliveryMethod = document.getElementById('global-dm-sheet-delivery-method');
+    const sheetDeliveryTime = document.getElementById('global-dm-sheet-delivery-time');
+    const sheetPriceInput = document.getElementById('global-dm-sheet-price');
+
+    const sheetFeeCalcEl = document.getElementById('global-dm-sheet-fee-calc');
+    const sheetBuyerCalcEl = document.getElementById('global-dm-sheet-buyer-calc');
+    const sheetSellerCalcEl = document.getElementById('global-dm-sheet-seller-calc');
+
+    // Review Step Elements
+    const reviewRoleEl = document.getElementById('global-dm-review-role');
+    const reviewTitleEl = document.getElementById('global-dm-review-title');
+    const reviewPriceEl = document.getElementById('global-dm-review-price');
+    const reviewTotalEl = document.getElementById('global-dm-review-total');
+    const reviewDeliveryEl = document.getElementById('global-dm-review-delivery');
+
+    // Bottom Action Buttons in Agreement Card
+    const cardAcceptBtn = document.getElementById('global-dm-card-btn-accept');
+    const cardRejectBtn = document.getElementById('global-dm-card-btn-reject');
+    const cardCancelBtn = document.getElementById('global-dm-card-btn-cancel');
+    const reproposeBtn = document.getElementById('global-dm-agr-repropose-btn');
+
+    const rejectArea = document.getElementById('global-dm-reject-input-area');
+    const rejectReasonInput = document.getElementById('global-dm-reject-reason-input');
+    const submitRejectBtn = document.getElementById('global-dm-submit-reject-btn');
+    const dismissRejectBtn = document.getElementById('global-dm-dismiss-reject-btn');
+    const cancelRejectBoxBtn = document.getElementById('global-dm-cancel-reject-box-btn');
+
+    function formatRupiahDisplay(num) {
+        return 'Rp ' + Number(num).toLocaleString('id-ID');
+    }
+
+    function calculateLocalFeeImmediate() {
+        if (!sheetPriceInput || !sheetFeeCalcEl || !sheetBuyerCalcEl || !sheetSellerCalcEl) return;
+        const basePrice = parseFloat(sheetPriceInput.value) || 0;
+        const feeRadio = document.querySelector('input[name="global_dm_sheet_fee"]:checked');
+        const feeType = feeRadio ? feeRadio.value : 'EXCLUDE';
+
+        if (basePrice < 5000) {
+            sheetFeeCalcEl.textContent = 'Rp 0';
+            sheetBuyerCalcEl.textContent = 'Rp 0';
+            sheetSellerCalcEl.textContent = 'Rp 0';
+            currentFeeCalculated = { base_price: basePrice, fee_amount: 0, buyer_total: 0, seller_net: 0 };
+            return;
+        }
+
+        const fee = Math.max(1000, Math.round(basePrice * 0.015));
+        const buyerTot = feeType === 'EXCLUDE' ? basePrice + fee : basePrice;
+        const sellerNet = feeType === 'INCLUDE' ? basePrice - fee : basePrice;
+
+        currentFeeCalculated = { base_price: basePrice, fee_amount: fee, buyer_total: buyerTot, seller_net: sellerNet };
+        sheetFeeCalcEl.textContent = formatRupiahDisplay(fee);
+        sheetBuyerCalcEl.textContent = formatRupiahDisplay(buyerTot);
+        sheetSellerCalcEl.textContent = formatRupiahDisplay(sellerNet);
+    }
+
+    let drawerFeeDebounce = null;
+    async function updateDrawerFeeCalculation() {
+        if (!sheetPriceInput || !sheetFeeCalcEl || !sheetBuyerCalcEl || !sheetSellerCalcEl) return;
+        const basePrice = parseFloat(sheetPriceInput.value) || 0;
+        const feeRadio = document.querySelector('input[name="global_dm_sheet_fee"]:checked');
+        const feeType = feeRadio ? feeRadio.value : 'EXCLUDE';
+
+        if (basePrice < 5000) {
+            calculateLocalFeeImmediate();
+            return;
+        }
+
+        try {
+            const response = await fetch('{{ route('fee.preview') }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken
+                },
+                body: JSON.stringify({
+                    base_price: basePrice,
+                    fee_type: feeType
+                })
+            });
+            if (!response.ok) return;
+            const data = await response.json();
+            if (data.success) {
+                currentFeeCalculated = data;
+                sheetFeeCalcEl.textContent = formatRupiahDisplay(data.fee_amount);
+                sheetBuyerCalcEl.textContent = formatRupiahDisplay(data.buyer_total);
+                sheetSellerCalcEl.textContent = formatRupiahDisplay(data.seller_net);
+            }
+        } catch (e) {
+            calculateLocalFeeImmediate();
+        }
+    }
+
+    function openInchatAgreementSheet() {
+        if (!inchatSheet) return;
+        inchatSheet.classList.remove('hidden');
+        if (sheetStep1) sheetStep1.classList.remove('hidden');
+        if (sheetStep2) sheetStep2.classList.add('hidden');
+        if (reviewCheck) reviewCheck.checked = false;
+        if (submitAgreementBtn) submitAgreementBtn.disabled = true;
+
+        // Auto-fill from conversation context (Forum Post / Listing / Context)
+        if (currentThreadData) {
+            // 1. AUTO-FILL VARIANT DARI POSTINGAN FORUM / LISTING
+            const targetVariantId = currentThreadData.context?.variant_id || currentThreadData.post?.variant_id;
+            if (targetVariantId && sheetVariantSelect) {
+                const foundOpt = Array.from(sheetVariantSelect.options).find(opt => String(opt.value) === String(targetVariantId));
+                if (foundOpt) {
+                    sheetVariantSelect.value = String(targetVariantId);
+                }
+            } else if (currentThreadData.context?.title && sheetVariantSelect) {
+                const titleLower = currentThreadData.context.title.toLowerCase();
+                const matchedOpt = Array.from(sheetVariantSelect.options).find(opt => {
+                    const optName = (opt.dataset.name || '').toLowerCase();
+                    return optName && (titleLower.includes(optName) || optName.includes(titleLower));
+                });
+                if (matchedOpt) {
+                    sheetVariantSelect.value = matchedOpt.value;
+                }
+            }
+
+            // 2. AUTO-FILL JUDUL DARI POSTINGAN
+            if (currentThreadData.context?.title && currentThreadData.context.title !== 'Percakapan Pribadi') {
+                if (sheetTitleInput) {
+                    sheetTitleInput.value = currentThreadData.context.title;
+                }
+            }
+
+            // 3. AUTO-FILL HARGA DARI PENAWARAN POSTINGAN
+            if (currentThreadData.context?.raw_price) {
+                if (sheetPriceInput) {
+                    sheetPriceInput.value = currentThreadData.context.raw_price;
+                }
+            } else if (currentThreadData.context?.price) {
+                const numeric = currentThreadData.context.price.replace(/[^0-9]/g, '');
+                if (numeric && sheetPriceInput) {
+                    sheetPriceInput.value = numeric;
+                }
+            }
+        }
+
+        // 4. Jika harga masih kosong, ambil default harga dari varian terpilih
+        if (sheetVariantSelect && (!sheetPriceInput.value || sheetPriceInput.value === '0')) {
+            const selectedOpt = sheetVariantSelect.options[sheetVariantSelect.selectedIndex];
+            if (selectedOpt && selectedOpt.dataset.price) {
+                sheetPriceInput.value = selectedOpt.dataset.price;
+                if (sheetTitleInput && !sheetTitleInput.value) {
+                    sheetTitleInput.value = selectedOpt.dataset.name || '';
+                }
+            }
+        }
+
+        // 5. AUTO-FILL DETAIL FEE PALING BAWAH LANGSUNG
+        calculateLocalFeeImmediate();
+        updateDrawerFeeCalculation();
+        inchatSheet.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    if (btnOpenAgreementSheet) {
+        btnOpenAgreementSheet.addEventListener('click', openInchatAgreementSheet);
+    }
+    if (reproposeBtn) {
+        reproposeBtn.addEventListener('click', openInchatAgreementSheet);
+    }
+    if (closeInchatSheetBtn) {
+        closeInchatSheetBtn.addEventListener('click', function() {
+            if (inchatSheet) inchatSheet.classList.add('hidden');
+        });
+    }
+
+    if (sheetVariantSelect) {
+        sheetVariantSelect.addEventListener('change', function() {
+            const opt = this.options[this.selectedIndex];
+            if (opt) {
+                if (sheetTitleInput && (!sheetTitleInput.value || sheetTitleInput.value.length < 3)) {
+                    sheetTitleInput.value = opt.dataset.name || '';
+                }
+                if (sheetPriceInput && opt.dataset.price) {
+                    sheetPriceInput.value = opt.dataset.price;
+                }
+                calculateLocalFeeImmediate();
+                updateDrawerFeeCalculation();
+            }
+        });
+    }
+
+    if (sheetPriceInput) {
+        // Auto-fill detail fee paling bawah secara instan begitu harga kesepakatan di-input
+        ['input', 'keyup', 'change'].forEach(evt => {
+            sheetPriceInput.addEventListener(evt, function() {
+                calculateLocalFeeImmediate();
+                clearTimeout(drawerFeeDebounce);
+                drawerFeeDebounce = setTimeout(updateDrawerFeeCalculation, 200);
+            });
+        });
+    }
+
+    document.querySelectorAll('input[name="global_dm_sheet_fee"]').forEach(radio => {
+        radio.addEventListener('change', function() {
+            calculateLocalFeeImmediate();
+            updateDrawerFeeCalculation();
+        });
+    });
+
+    // Step 1 -> Step 2 Review / Check Confirmation
+    if (toStep2Btn) {
+        toStep2Btn.addEventListener('click', function() {
+            const role = document.querySelector('input[name="global_dm_sheet_role"]:checked')?.value || 'BUYER';
+            const variantId = sheetVariantSelect?.value;
+            const title = sheetTitleInput?.value.trim() || '';
+            const desc = sheetDescInput?.value.trim() || '';
+            const price = parseFloat(sheetPriceInput?.value) || 0;
+            const deliveryMethod = sheetDeliveryMethod?.value || 'DIRECT_CHAT';
+            const deliveryTime = parseInt(sheetDeliveryTime?.value) || 60;
+
+            if (!variantId) {
+                alert('Pilih varian produk digital terlebih dahulu.');
+                return;
+            }
+            if (title.length < 3) {
+                alert('Judul kesepakatan minimal 3 karakter.');
+                sheetTitleInput?.focus();
+                return;
+            }
+            if (desc.length < 5) {
+                alert('Rincian spesifikasi minimal 5 karakter.');
+                sheetDescInput?.focus();
+                return;
+            }
+            if (price < 5000) {
+                alert('Harga dasar kesepakatan minimal Rp5.000.');
+                sheetPriceInput?.focus();
+                return;
+            }
+
+            // Populate Step 2 Review
+            if (reviewRoleEl) reviewRoleEl.textContent = role === 'BUYER' ? 'Pembeli' : 'Penjual';
+            if (reviewTitleEl) reviewTitleEl.textContent = title;
+            if (reviewPriceEl) reviewPriceEl.textContent = formatRupiahDisplay(price);
+            if (reviewTotalEl) reviewTotalEl.textContent = formatRupiahDisplay(currentFeeCalculated.buyer_total || price);
+            if (reviewDeliveryEl) {
+                const methodLabel = deliveryMethod === 'INSTANT' ? 'Instant Code' : 'Chat DM';
+                reviewDeliveryEl.textContent = `${methodLabel} (dalam ${deliveryTime} menit)`;
+            }
+
+            if (reviewCheck) reviewCheck.checked = false;
+            if (submitAgreementBtn) submitAgreementBtn.disabled = true;
+
+            if (sheetStep1) sheetStep1.classList.add('hidden');
+            if (sheetStep2) sheetStep2.classList.remove('hidden');
+        });
+    }
+
+    if (backToStep1Btn) {
+        backToStep1Btn.addEventListener('click', function() {
+            if (sheetStep2) sheetStep2.classList.add('hidden');
+            if (sheetStep1) sheetStep1.classList.remove('hidden');
+        });
+    }
+
+    if (reviewCheck && submitAgreementBtn) {
+        reviewCheck.addEventListener('change', function() {
+            submitAgreementBtn.disabled = !this.checked;
+        });
+    }
+
+    // Submit Agreement Proposal
+    if (submitAgreementBtn) {
+        submitAgreementBtn.addEventListener('click', async function() {
+            if (!activeConversationId) return;
+
+            const role = document.querySelector('input[name="global_dm_sheet_role"]:checked')?.value || 'BUYER';
+            const variantId = sheetVariantSelect?.value;
+            const title = sheetTitleInput?.value.trim() || '';
+            const desc = sheetDescInput?.value.trim() || '';
+            const price = parseFloat(sheetPriceInput?.value) || 0;
+            const feeType = document.querySelector('input[name="global_dm_sheet_fee"]:checked')?.value || 'EXCLUDE';
+            const deliveryMethod = sheetDeliveryMethod?.value || 'DIRECT_CHAT';
+            const deliveryTime = parseInt(sheetDeliveryTime?.value) || 60;
+
+            submitAgreementBtn.disabled = true;
+            submitAgreementBtn.textContent = 'Mengajukan...';
+
+            try {
+                const res = await fetch(`/conversations/${activeConversationId}/agreement`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify({
+                        role: role,
+                        variant_id: parseInt(variantId),
+                        item_title: title,
+                        item_description: desc,
+                        base_price: price,
+                        fee_type: feeType,
+                        delivery_method: deliveryMethod,
+                        delivery_within_minutes: deliveryTime
+                    })
+                });
+
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    if (inchatSheet) inchatSheet.classList.add('hidden');
+                    // Refresh thread to display the newly active agreement card
+                    await openThread(activeConversationId);
+                } else {
+                    alert(data.message || 'Gagal mengajukan kesepakatan.');
+                }
+            } catch (e) {
+                alert('Gangguan jaringan saat mengajukan usulan kesepakatan.');
+            } finally {
+                submitAgreementBtn.disabled = false;
+                submitAgreementBtn.innerHTML = '<span>Ajukan Kesepakatan</span>';
+            }
+        });
+    }
+
+    // Bottom Action Button: Terima Kesepakatan
+    if (cardAcceptBtn) {
+        cardAcceptBtn.addEventListener('click', async function() {
+            if (!activeConversationId || !currentAgreementData) return;
+            if (!confirm('Apakah Anda yakin menyetujui lembar kesepakatan transaksi ini? Setelah disetujui, Anda akan diarahkan ke alur transaksi.')) {
+                return;
+            }
+
+            cardAcceptBtn.disabled = true;
+            cardAcceptBtn.innerHTML = `
+                <svg class="w-3.5 h-3.5 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <span>Menyetujui...</span>
+            `;
+
+            try {
+                const res = await fetch(`/conversations/${activeConversationId}/agreement/accept`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify({
+                        revision_no: currentAgreementData.revision_no
+                    })
+                });
+
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    if (data.redirect_url) {
+                        window.location.href = data.redirect_url;
+                    } else {
+                        await openThread(activeConversationId);
+                    }
+                } else {
+                    showDrawerError(data.message || 'Gagal menyetujui kesepakatan.');
+                    cardAcceptBtn.disabled = false;
+                    cardAcceptBtn.innerHTML = `
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        <span>Terima</span>
+                    `;
+                }
+            } catch (e) {
+                showDrawerError('Gangguan jaringan saat menyetujui kesepakatan.');
+                cardAcceptBtn.disabled = false;
+                cardAcceptBtn.innerHTML = `
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span>Terima</span>
+                `;
+            }
+        });
+    }
+
+    // Bottom Action Button: Tolak Kesepakatan (Tampilkan Input Alasan)
+    if (cardRejectBtn) {
+        cardRejectBtn.addEventListener('click', function() {
+            if (rejectArea) {
+                rejectArea.classList.remove('hidden');
+                if (rejectReasonInput) {
+                    rejectReasonInput.value = '';
+                    rejectReasonInput.focus();
+                }
+            }
+        });
+    }
+
+    if (cancelRejectBoxBtn) {
+        cancelRejectBoxBtn.addEventListener('click', function() {
+            if (rejectArea) rejectArea.classList.add('hidden');
+        });
+    }
+    if (dismissRejectBtn) {
+        dismissRejectBtn.addEventListener('click', function() {
+            if (rejectArea) rejectArea.classList.add('hidden');
+        });
+    }
+
+    // Submit Penolakan dengan Alasan
+    if (submitRejectBtn) {
+        submitRejectBtn.addEventListener('click', async function() {
+            if (!activeConversationId) return;
+            const reason = rejectReasonInput ? rejectReasonInput.value.trim() : '';
+
+            if (reason.length < 5) {
+                alert('Alasan penolakan wajib diisi minimal 5 karakter agar pihak lawan mengetahui hal yang perlu diperbaiki.');
+                rejectReasonInput?.focus();
+                return;
+            }
+
+            submitRejectBtn.disabled = true;
+            submitRejectBtn.textContent = 'Mengirim...';
+
+            try {
+                const res = await fetch(`/conversations/${activeConversationId}/agreement/reject`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify({
+                        rejection_reason: reason
+                    })
+                });
+
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    if (rejectArea) rejectArea.classList.add('hidden');
+                    await openThread(activeConversationId);
+                } else {
+                    showDrawerError(data.message || 'Gagal menolak kesepakatan.');
+                }
+            } catch (e) {
+                showDrawerError('Gangguan jaringan saat menolak kesepakatan.');
+            } finally {
+                submitRejectBtn.disabled = false;
+                submitRejectBtn.textContent = 'Kirim Penolakan';
+            }
+        });
+    }
+
+    // Bottom Action Button: Batalkan Kesepakatan (Oleh Pengusul)
+    if (cardCancelBtn) {
+        cardCancelBtn.addEventListener('click', async function() {
+            if (!activeConversationId) return;
+            if (!confirm('Apakah Anda yakin ingin membatalkan lembar usulan kesepakatan ini?')) {
+                return;
+            }
+
+            try {
+                const res = await fetch(`/conversations/${activeConversationId}/agreement/cancel`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify({
+                        rejection_reason: 'Dibatalkan oleh pihak pengusul.'
+                    })
+                });
+
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    await openThread(activeConversationId);
+                } else {
+                    showDrawerError(data.message || 'Gagal membatalkan kesepakatan.');
+                }
+            } catch (e) {
+                showDrawerError('Gangguan jaringan saat membatalkan kesepakatan.');
+            }
         });
     }
 

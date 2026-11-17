@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Http\Middleware\PreventDuplicateSubmission;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,6 +18,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active_account' => EnsureAccountIsActive::class,
             'admin' => EnsureUserIsAdmin::class,
+            'idempotent' => PreventDuplicateSubmission::class,
+        ]);
+
+        $middleware->web(append: [
+            PreventDuplicateSubmission::class,
         ]);
 
         $middleware->validateCsrfTokens(except: [
