@@ -18,8 +18,13 @@ class NotificationService implements NotificationServiceInterface
         NotificationEventType|string $eventType,
         string $message,
         ?int $deduplicationWindowMinutes = 5,
-        bool $forceOneTime = false
+        bool $forceOneTime = false,
+        ?int $actorUserId = null
     ): ?Notification {
+        if ($recipientUserId <= 0 || ($actorUserId !== null && $recipientUserId === $actorUserId)) {
+            return null;
+        }
+
         $eventTypeStr = $eventType instanceof NotificationEventType ? $eventType->value : (string) $eventType;
         $eventTypeEnum = $eventType instanceof NotificationEventType ? $eventType : NotificationEventType::tryFrom($eventTypeStr);
 
@@ -31,7 +36,8 @@ class NotificationService implements NotificationServiceInterface
         if ($transactionId !== null) {
             $query->where('transaction_id', $transactionId);
         } else {
-            $query->whereNull('transaction_id');
+            $query->whereNull('transaction_id')
+                ->where('message', $message);
         }
 
         if (! $isOneTime && $deduplicationWindowMinutes !== null && $deduplicationWindowMinutes > 0) {
@@ -66,7 +72,8 @@ class NotificationService implements NotificationServiceInterface
         ?int $transactionId,
         string $itemTitle,
         string $proposerUsername,
-        bool $isRevision = false
+        bool $isRevision = false,
+        ?int $actorUserId = null
     ): ?Notification {
         $eventType = $isRevision
             ? NotificationEventType::AGREEMENT_REVISED
@@ -77,7 +84,7 @@ class NotificationService implements NotificationServiceInterface
             ? "Usulan kesepakatan untuk '{$shortTitle}' telah direvisi oleh @{$proposerUsername}."
             : "Usulan kesepakatan baru untuk '{$shortTitle}' diajukan oleh @{$proposerUsername}.";
 
-        return $this->notify($recipientUserId, $transactionId, $eventType, $message, 5, false);
+        return $this->notify($recipientUserId, $transactionId, $eventType, $message, 5, false, $actorUserId);
     }
 
     /**

@@ -4,8 +4,15 @@ namespace Tests\Feature\MarketTrust;
 
 use App\Enums\NotificationEventType;
 use App\Models\AuditLog;
+use App\Models\Conversation;
+use App\Models\ForumPost;
 use App\Models\Notification;
+use App\Models\Product;
+use App\Models\ProductCategory;
+use App\Models\ProductVariant;
 use App\Models\User;
+use App\Services\AgreementService;
+use App\Services\NotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -169,5 +176,107 @@ class NotificationAuditScenarioTest extends TestCase
         $logs = $filterRes->viewData('auditLogs');
         $this->assertCount(1, $logs);
         $this->assertSame('ACCOUNT_REPORT_RESOLVED', $logs->first()->action);
+    }
+
+    /**
+     * Audit kebocoran notifikasi saat pengajuan chat dari forum, balasan chat, dan proposal kesepakatan:
+     * - Pengajuan/revisi proposal hanya mengirim notifikasi ke pihak lawan, tidak ke pengirim sendiri atau pihak ketiga.
+     * - Pengajuan chat forum (negotiate) tidak membocorkan ID internal percakapan di flash message dan tidak membuat notifikasi ke pihak ketiga.
+     * - Balasan chat DM tidak membuat notifikasi ke pengirim maupun pihak ketiga.
+     * - NotificationService menolak self-notification serta tidak saling menahan notifikasi berbeda ketika transaction_id null.
+     */
+    public function test_forum_chat_and_proposal_notifications_are_isolated_to_valid_recipient(): void
+    {
+        $author = User::factory()->create(['username' => 'forum_author', 'account_status' => 'ACTIVE']);
+        $buyer = User::factory()->create(['username' => 'forum_buyer', 'account_status' => 'ACTIVE']);
+        $outsider = User::factory()->create(['username' => 'outsider_user', 'account_status' => 'ACTIVE']);
+
+        $category = ProductCategory::factory()->create(['is_active' => true]);
+        $product = Product::factory()->create(['category_id' => $category->category_id, 'is_active' => true]);
+        $variant = ProductVariant::factory()->create(['product_id' => $product->product_id, 'is_active' => true]);
+
+        $post = ForumPost::create([
+            'author_id' => $author->user_id,
+            'category_code' => 'WTS',
+            'variant_id' => $variant->variant_id,
+            'title' => 'Jual Akun Game Terpercaya',
+            'content' => 'Detail akun lengkap dan aman.',
+            'price_offer' => 150000,
+            'status' => 'ACTIVE',
+        ]);
+
+        // 1. Pengajuan chat dari forum (negotiate) tidak membocorkan ID internal & tidak mengirim notifikasi ke pihak ketiga
+        $negotiateRes = $this->actingAs($buyer)->post(route('forum.negotiate', $post->post_id));
+        $negotiateRes->assertRedirect();
+        $negotiateRes->assertSessionHas('success', 'Percakapan negosiasi berhasil diinisiasi untuk postingan ini.');
+
+        $conversation = Conversation::where('post_id', $post->post_id)->firstOrFail();
+
+        // 2. Kirim balasan chat DM -> hanya peserta percakapan yang bisa mengirim dan tidak membocorkan notifikasi ke pengirim/pihak ketiga
+        $chatRes = $this->actingAs($buyer)->postJson(route('conversations.messages.send', $conversation->conversation_id), [
+            'content' => 'Halo kak, apakah akun masih tersedia?',
+        ]);
+        $chatRes->assertOk()->assertJson(['success' => true]);
+
+        $this->actingAs($outsider)
+            ->postJson(route('conversations.messages.send', $conversation->conversation_id), [
+                'content' => 'Pesan penyusup',
+            ])
+            ->assertForbidden();
+
+        // 3. Ajukan proposal kesepakatan dari percakapan -> notifikasi hanya untuk penerima ($author), bukan $buyer maupun $outsider
+        $agreementService = app(AgreementService::class);
+        $agreement = $agreementService->proposeFromConversation($conversation, $buyer, [
+            'role' => 'BUYER',
+            'variant_id' => $variant->variant_id,
+            'item_title' => 'Akun Game Terpercaya',
+            'item_description' => 'Pembelian via forum',
+            'quantity' => 1,
+            'base_price' => 150000,
+            'fee_type' => 'EXCLUDE',
+            'delivery_method' => 'CHAT_DELIVERY',
+            'delivery_within_minutes' => 60,
+        ]);
+
+        $this->assertSame(1, Notification::where('user_id', $author->user_id)->count());
+        $this->assertSame(0, Notification::where('user_id', $buyer->user_id)->count());
+        $this->assertSame(0, Notification::where('user_id', $outsider->user_id)->count());
+
+        // 4. Revisi proposal oleh $author -> notifikasi hanya untuk $buyer, bukan $author maupun $outsider
+        $agreementService->reviseProposal($agreement, $author, [
+            'variant_id' => $variant->variant_id,
+            'item_title' => 'Akun Game Terpercaya Rev',
+            'item_description' => 'Revisi harga',
+            'quantity' => 1,
+            'base_price' => 140000,
+            'fee_type' => 'EXCLUDE',
+            'delivery_method' => 'CHAT_DELIVERY',
+            'delivery_within_minutes' => 60,
+        ]);
+
+        $this->assertSame(1, Notification::where('user_id', $author->user_id)->count());
+        $this->assertSame(1, Notification::where('user_id', $buyer->user_id)->count());
+        $this->assertSame(0, Notification::where('user_id', $outsider->user_id)->count());
+
+        // 5. Endpoint /notifications & akses baca terisolasi per pemilik
+        $authorNotif = Notification::where('user_id', $author->user_id)->firstOrFail();
+
+        $this->actingAs($outsider)
+            ->getJson(route('notifications.index'))
+            ->assertOk()
+            ->assertJsonCount(0, 'notifications');
+
+        $this->actingAs($outsider)
+            ->get(route('notifications.read', $authorNotif->notification_id))
+            ->assertForbidden();
+
+        // 6. Guard anti self-notification & deduplikasi konteks berbeda pada NotificationService
+        $notifService = app(NotificationService::class);
+        $selfNotif = $notifService->notifyProposal($buyer->user_id, null, 'Self Test', $buyer->username, false, $buyer->user_id);
+        $this->assertNull($selfNotif);
+
+        $secondDistinctNotif = $notifService->notifyProposal($author->user_id, null, 'Item Lain Berbeda', $buyer->username, false, $buyer->user_id);
+        $this->assertNotNull($secondDistinctNotif);
+        $this->assertSame(2, Notification::where('user_id', $author->user_id)->count());
     }
 }

@@ -47,16 +47,7 @@ class ListingController extends Controller
         }
 
         $search = $request->query('q');
-        if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%")
-                    ->orWhereHas('variant', function ($vq) use ($search) {
-                        $vq->where('variant_name', 'like', "%{$search}%")
-                            ->orWhereHas('product', fn ($pq) => $pq->where('product_name', 'like', "%{$search}%"));
-                    });
-            });
-        }
+        $query->searchKeyword($search);
 
         $listings = $query->paginate(12)->withQueryString();
 

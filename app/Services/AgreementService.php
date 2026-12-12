@@ -184,7 +184,8 @@ class AgreementService implements AgreementServiceInterface
                 null,
                 $agreement->item_title,
                 $proposer->username,
-                false
+                false,
+                $proposer->user_id
             );
 
             // Send notification message in conversation thread
@@ -279,7 +280,8 @@ class AgreementService implements AgreementServiceInterface
                 null,
                 $lockedAgreement->item_title,
                 $reviser->username,
-                true // isRevision
+                true, // isRevision
+                $reviser->user_id
             );
 
             // Send notification message in conversation thread

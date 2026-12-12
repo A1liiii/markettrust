@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Contracts\Services\FeeCalculationServiceInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -143,6 +144,30 @@ class Listing extends Model
             'DAY' => $this->estimated_delivery_value * 1440,
             default => $this->estimated_delivery_value,
         };
+    }
+
+    /**
+     * Scope pencarian kata kunci secara case-insensitive pada judul, deskripsi, varian, dan produk.
+     */
+    public function scopeSearchKeyword(Builder $query, ?string $keyword): Builder
+    {
+        $normalized = mb_strtolower(trim((string) $keyword), 'UTF-8');
+
+        if ($normalized === '') {
+            return $query;
+        }
+
+        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $normalized);
+        $pattern = "%{$escaped}%";
+
+        return $query->where(function (Builder $sub) use ($pattern): void {
+            $sub->whereRaw('LOWER(title) LIKE ?', [$pattern])
+                ->orWhereRaw('LOWER(description) LIKE ?', [$pattern])
+                ->orWhereHas('variant', function (Builder $vq) use ($pattern): void {
+                    $vq->whereRaw('LOWER(variant_name) LIKE ?', [$pattern])
+                        ->orWhereHas('product', fn (Builder $pq) => $pq->whereRaw('LOWER(product_name) LIKE ?', [$pattern]));
+                });
+        });
     }
 
     /**
