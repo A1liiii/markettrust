@@ -43,18 +43,8 @@ class MarketplaceService implements MarketplaceServiceInterface
             ->active()
             ->with(['variant.product.category', 'seller']);
 
-        // 1. Pencarian Kata Kunci (Judul, Deskripsi, Varian, Produk)
-        $q = trim((string) ($filters['q'] ?? ''));
-        if (! empty($q)) {
-            $query->where(function ($sub) use ($q) {
-                $sub->where('title', 'like', "%{$q}%")
-                    ->orWhere('description', 'like', "%{$q}%")
-                    ->orWhereHas('variant', function ($vq) use ($q) {
-                        $vq->where('variant_name', 'like', "%{$q}%")
-                            ->orWhereHas('product', fn ($pq) => $pq->where('product_name', 'like', "%{$q}%"));
-                    });
-            });
-        }
+        // 1. Pencarian Kata Kunci (Judul, Deskripsi, Varian, Produk) — case-insensitive
+        $query->searchKeyword($filters['q'] ?? null);
 
         // 2. Filter Bertingkat yang Konsisten (Kategori -> Produk -> Varian)
         $categoryId = ! empty($filters['category_id']) ? (int) $filters['category_id'] : null;

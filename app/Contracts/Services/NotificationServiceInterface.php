@@ -16,7 +16,8 @@ interface NotificationServiceInterface
         NotificationEventType|string $eventType,
         string $message,
         ?int $deduplicationWindowMinutes = 5,
-        bool $forceOneTime = false
+        bool $forceOneTime = false,
+        ?int $actorUserId = null
     ): ?Notification;
 
     /**
@@ -27,7 +28,8 @@ interface NotificationServiceInterface
         ?int $transactionId,
         string $itemTitle,
         string $proposerUsername,
-        bool $isRevision = false
+        bool $isRevision = false,
+        ?int $actorUserId = null
     ): ?Notification;
 
     /**

@@ -187,6 +187,6 @@ class ForumPostController extends Controller
         return redirect()->route('forum.show', [
             'post' => $post->post_id,
             'open_dm' => $conversation->conversation_id,
-        ])->with('success', 'Percakapan negosiasi #'.$conversation->conversation_id.' berhasil diinisiasi untuk postingan ini.');
+        ])->with('success', 'Percakapan negosiasi berhasil diinisiasi untuk postingan ini.');
     }
 }
