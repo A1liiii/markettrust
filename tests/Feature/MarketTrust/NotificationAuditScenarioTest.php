@@ -205,12 +205,14 @@ class NotificationAuditScenarioTest extends TestCase
             'status' => 'ACTIVE',
         ]);
 
-        // 1. Pengajuan chat dari forum (negotiate) tidak membocorkan ID internal & tidak mengirim notifikasi ke pihak ketiga
+        // 1. Pengajuan chat dari forum (negotiate) membuka ?open_dm= tanpa flash banner hijau redundan & tanpa notifikasi ke pihak ketiga
         $negotiateRes = $this->actingAs($buyer)->post(route('forum.negotiate', $post->post_id));
-        $negotiateRes->assertRedirect();
-        $negotiateRes->assertSessionHas('success', 'Percakapan negosiasi berhasil diinisiasi untuk postingan ini.');
-
         $conversation = Conversation::where('post_id', $post->post_id)->firstOrFail();
+        $negotiateRes->assertRedirect(route('forum.show', [
+            'post' => $post->post_id,
+            'open_dm' => $conversation->conversation_id,
+        ]));
+        $negotiateRes->assertSessionMissing('success');
 
         // 2. Kirim balasan chat DM -> hanya peserta percakapan yang bisa mengirim dan tidak membocorkan notifikasi ke pengirim/pihak ketiga
         $chatRes = $this->actingAs($buyer)->postJson(route('conversations.messages.send', $conversation->conversation_id), [

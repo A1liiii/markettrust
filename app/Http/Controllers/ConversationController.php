@@ -30,13 +30,67 @@ class ConversationController extends Controller
     public function index(): JsonResponse|View
     {
         $user = auth()->user();
-        $conversations = $this->conversationService->getUserConversations($user);
 
         if (request()->wantsJson() || request()->ajax()) {
-            $data = $conversations->map(function ($conv) use ($user) {
+            $conversations = Conversation::query()
+                ->select([
+                    'conversation_id',
+                    'participant_one_id',
+                    'participant_two_id',
+                    'listing_id',
+                    'post_id',
+                    'agreement_id',
+                    'created_at',
+                ])
+                ->where(function ($query) use ($user): void {
+                    $query->where('participant_one_id', $user->user_id)
+                        ->orWhere('participant_two_id', $user->user_id);
+                })
+                ->with([
+                    'participantOne:user_id,username,avatar_url,account_status',
+                    'participantTwo:user_id,username,avatar_url,account_status',
+                    'listing:listing_id,title',
+                    'post:post_id,title',
+                    'agreement:agreement_id',
+                ])
+                ->withCount([
+                    'messages as unread_count' => fn ($q) => $q
+                        ->where('sender_id', '!=', $user->user_id)
+                        ->whereNull('read_at'),
+                ])
+                ->get();
+
+            $conversationIds = $conversations->pluck('conversation_id')->all();
+            $latestMessages = collect();
+
+            if (! empty($conversationIds)) {
+                $latestIds = Message::query()
+                    ->whereIn('conversation_id', $conversationIds)
+                    ->selectRaw('MAX(message_id) as latest_id')
+                    ->groupBy('conversation_id')
+                    ->pluck('latest_id')
+                    ->all();
+
+                if (! empty($latestIds)) {
+                    $latestMessages = Message::query()
+                        ->select(['message_id', 'conversation_id', 'sender_id', 'content', 'attachment_path', 'sent_at'])
+                        ->whereIn('message_id', $latestIds)
+                        ->get()
+                        ->keyBy('conversation_id');
+                }
+            }
+
+            $sortedConversations = $conversations->sortByDesc(function (Conversation $conv) use ($latestMessages) {
+                $lastMsg = $latestMessages->get($conv->conversation_id);
+
+                return $lastMsg?->sent_at ?? $conv->created_at;
+            })->values();
+
+            $totalUnread = (int) $sortedConversations->sum('unread_count');
+
+            $data = $sortedConversations->map(function (Conversation $conv) use ($user, $latestMessages): array {
                 $other = $this->conversationService->getOtherParticipant($conv, $user);
-                $lastMsg = $conv->messages->first();
-                $unread = $conv->unreadCountFor($user);
+                $lastMsg = $latestMessages->get($conv->conversation_id);
 
                 $contextType = 'DIRECT';
                 $contextTitle = 'Percakapan Pribadi';
@@ -66,16 +120,18 @@ class ConversationController extends Controller
                         'sent_at' => $lastMsg->sent_at?->diffForHumans(),
                         'is_me' => $lastMsg->sender_id === $user->user_id,
                     ] : null,
-                    'unread_count' => $unread,
+                    'unread_count' => (int) ($conv->unread_count ?? 0),
                     'updated_at' => $lastMsg?->sent_at?->diffForHumans() ?? $conv->created_at?->diffForHumans(),
                 ];
             });
 
             return response()->json([
                 'conversations' => $data,
-                'total_unread' => $this->conversationService->countUnread($user),
+                'total_unread' => $totalUnread,
             ]);
         }
+
+        $conversations = $this->conversationService->getUserConversations($user);
 
         return view('conversations.index', [
             'conversations' => $conversations,
@@ -278,34 +334,61 @@ class ConversationController extends Controller
         // Mark incoming messages as read by the receiver
         $this->conversationService->markMessagesAsRead($conversation, $user);
 
-        $conversation->load([
-            'participantOne',
-            'participantTwo',
-            'listing',
-            'post',
-            'agreement.variant.product.category',
-            'agreement.transaction',
-            'agreement.creator',
-            'agreement.buyer',
-            'agreement.seller',
-            'agreement.rejectedByUser',
-            'messages' => function ($query) {
-                $query->with('sender')->orderBy('sent_at', 'asc');
-            },
-        ]);
+        $isJsonRequest = request()->wantsJson() || request()->ajax();
+
+        if ($isJsonRequest) {
+            $conversation->load([
+                'participantOne:user_id,username,avatar_url,account_status',
+                'participantTwo:user_id,username,avatar_url,account_status',
+                'listing:listing_id,title,price,variant_id',
+                'post:post_id,title,price_offer,variant_id',
+                'agreement.transaction:transaction_id,agreement_id',
+            ]);
+        } else {
+            $conversation->load([
+                'participantOne',
+                'participantTwo',
+                'listing',
+                'post',
+                'agreement.variant.product.category',
+                'agreement.transaction',
+                'agreement.creator',
+                'agreement.buyer',
+                'agreement.seller',
+                'agreement.rejectedByUser',
+                'messages' => function ($query) {
+                    $query->with('sender')->orderBy('sent_at', 'asc');
+                },
+            ]);
+        }
 
         $otherUser = $this->conversationService->getOtherParticipant($conversation, $user);
 
-        if (request()->wantsJson() || request()->ajax()) {
-            $messagesData = $conversation->messages->map(fn ($msg) => $this->formatMessageJson($msg, $user->user_id));
+        if ($isJsonRequest) {
+            $recentMessages = Message::query()
+                ->select([
+                    'message_id',
+                    'conversation_id',
+                    'sender_id',
+                    'content',
+                    'attachment_path',
+                    'attachment_name',
+                    'attachment_mime',
+                    'attachment_size',
+                    'sent_at',
+                    'read_at',
+                ])
+                ->with('sender:user_id,username')
+                ->where('conversation_id', $conversation->conversation_id)
+                ->latest('message_id')
+                ->limit(40)
+                ->get()
+                ->reverse()
+                ->values();
+
+            $messagesData = $recentMessages->map(fn ($msg) => $this->formatMessageJson($msg, $user->user_id));
 
             $postVariantId = $conversation->post?->variant_id;
-            if (! $postVariantId && $conversation->post?->category_code) {
-                $matchedVariant = ProductVariant::where('is_active', true)
-                    ->whereHas('product.category', fn ($q) => $q->where('category_code', $conversation->post->category_code))
-                    ->first();
-                $postVariantId = $matchedVariant?->variant_id;
-            }
             $contextVariantId = $conversation->listing?->variant_id ?? $postVariantId ?? $conversation->agreement?->variant_id;
 
             return response()->json([
@@ -407,7 +490,7 @@ class ConversationController extends Controller
         // Mark incoming messages as read since recipient has the conversation active
         $this->conversationService->markMessagesAsRead($conversation, $user);
 
-        $afterId = (int) ($request->query('after_id') ?? $request->query('last_id') ?? 0);
+        $afterId = (int) ($request->query('after_id') ?? $request->query('since') ?? $request->query('last_id') ?? 0);
 
         // Check read receipts on messages sent by ME
         $myReadMessageIds = Message::where('conversation_id', $conversation->conversation_id)
@@ -417,11 +500,24 @@ class ConversationController extends Controller
             ->all();
 
         // Get new messages sent by OTHER participant since afterId
-        $newMessages = Message::with('sender')
+        $newMessages = Message::query()
+            ->select([
+                'message_id',
+                'conversation_id',
+                'sender_id',
+                'content',
+                'attachment_path',
+                'attachment_name',
+                'attachment_mime',
+                'attachment_size',
+                'sent_at',
+                'read_at',
+            ])
+            ->with('sender:user_id,username')
             ->where('conversation_id', $conversation->conversation_id)
             ->where('sender_id', '!=', $user->user_id)
             ->when($afterId > 0, fn ($q) => $q->where('message_id', '>', $afterId))
-            ->orderBy('sent_at', 'asc')
+            ->orderBy('message_id', 'asc')
             ->get()
             ->map(fn ($msg) => $this->formatMessageJson($msg, $user->user_id));
 

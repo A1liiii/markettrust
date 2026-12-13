@@ -74,7 +74,7 @@
                             $navbarUnreadNotifs = auth()->user()->notifications()->whereNull('read_at')->count();
                         @endphp
                         <div class="flex items-center gap-2">
-                            <!-- Notification Bell Icon (Desktop & Tablet) -->
+                            <!-- Notification Bell Icon (Desktop, Tablet & Mobile) -->
                             <div class="relative" id="navbar-notif-wrapper">
                                 <a href="{{ route('notifications.index') }}"
                                    id="nav-notif-toggle-btn"
@@ -129,7 +129,7 @@
                     @endauth
 
                     <!-- Mobile Hamburger Toggle -->
-                    <button id="mobile-menu-toggle" type="button" class="md:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-white/60 transition duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] border border-transparent hover:border-white/60 active:scale-95" aria-label="Toggle navigation">
+                    <button id="mobile-menu-toggle" type="button" class="md:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-white/60 transition duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] border border-transparent hover:border-white/60 active:scale-95" aria-label="Toggle navigation" aria-controls="mobile-menu" aria-expanded="false">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
                         </svg>
@@ -138,21 +138,13 @@
             </div>
         </div>
 
-        <!-- Mobile Menu Drawer -->
-        <div id="mobile-menu" class="md:hidden overflow-hidden max-h-0 opacity-0 -translate-y-2 pointer-events-none transition-all duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] px-4 space-y-1 border-t border-white/50 bg-white/70 backdrop-blur-xl will-change-[max-height,opacity,transform]">
+        <!-- Mobile Menu Backdrop -->
+        <div id="mobile-menu-backdrop" class="fixed inset-0 top-16 bg-slate-900/20 backdrop-blur-[1px] z-40 md:hidden opacity-0 invisible pointer-events-none transition-opacity duration-200" aria-hidden="true"></div>
+
+        <!-- Mobile Menu Drawer (Overlay - tidak menggeser konten) -->
+        <div id="mobile-menu" aria-hidden="true" class="absolute top-full inset-x-0 z-50 md:hidden max-h-[calc(100vh-4rem)] overflow-y-auto px-4 py-3 space-y-1 border-b border-slate-200/80 bg-white/95 backdrop-blur-xl shadow-xl opacity-0 invisible -translate-y-2 pointer-events-none transition-all duration-200 ease-out">
             @auth
                 <a href="{{ route('profile.show') }}" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-white/80 hover:text-indigo-600 transition {{ request()->routeIs('profile.*') ? 'bg-indigo-50/80 text-indigo-600 font-semibold' : 'text-slate-700' }}">Profil Saya (@<span>{{ auth()->user()->username }}</span>)</a>
-                <a href="{{ route('notifications.index') }}" class="flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium hover:bg-white/80 hover:text-indigo-600 transition {{ request()->routeIs('notifications.*') ? 'bg-indigo-50/80 text-indigo-600 font-semibold' : 'text-slate-700' }}" data-cy="nav-notifications-mobile">
-                    <span class="flex items-center gap-2">
-                        <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-                        Pusat Notifikasi
-                    </span>
-                    @if (isset($navbarUnreadNotifs) && $navbarUnreadNotifs > 0)
-                        <span class="px-2 py-0.5 text-[10px] font-bold text-white bg-rose-500 rounded-full" data-cy="nav-mobile-unread-badge">
-                            {{ $navbarUnreadNotifs }} baru
-                        </span>
-                    @endif
-                </a>
             @endauth
 
             @if (auth()->check() && auth()->user()->isAdmin())
@@ -278,18 +270,61 @@
     document.addEventListener('DOMContentLoaded', function () {
         const mobileToggle = document.getElementById('mobile-menu-toggle');
         const mobileMenu = document.getElementById('mobile-menu');
-        if (mobileToggle && mobileMenu) {
-            mobileToggle.addEventListener('click', function () {
-                const isOpen = mobileMenu.classList.contains('opacity-100');
-                if (isOpen) {
-                    mobileMenu.classList.remove('max-h-96', 'opacity-100', 'translate-y-0', 'pointer-events-auto', 'py-3');
-                    mobileMenu.classList.add('max-h-0', 'opacity-0', '-translate-y-2', 'pointer-events-none');
-                } else {
-                    mobileMenu.classList.remove('max-h-0', 'opacity-0', '-translate-y-2', 'pointer-events-none');
-                    mobileMenu.classList.add('max-h-96', 'opacity-100', 'translate-y-0', 'pointer-events-auto', 'py-3');
+        const mobileBackdrop = document.getElementById('mobile-menu-backdrop');
+
+        if (!mobileToggle || !mobileMenu) {
+            return;
+        }
+
+        function setMobileMenuOpen(open) {
+            mobileToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            mobileMenu.setAttribute('aria-hidden', open ? 'false' : 'true');
+
+            if (open) {
+                mobileMenu.classList.remove('opacity-0', 'invisible', '-translate-y-2', 'pointer-events-none');
+                mobileMenu.classList.add('opacity-100', 'visible', 'translate-y-0', 'pointer-events-auto');
+                if (mobileBackdrop) {
+                    mobileBackdrop.classList.remove('opacity-0', 'invisible', 'pointer-events-none');
+                    mobileBackdrop.classList.add('opacity-100', 'visible', 'pointer-events-auto');
+                    mobileBackdrop.setAttribute('aria-hidden', 'false');
                 }
+            } else {
+                mobileMenu.classList.remove('opacity-100', 'visible', 'translate-y-0', 'pointer-events-auto');
+                mobileMenu.classList.add('opacity-0', 'invisible', '-translate-y-2', 'pointer-events-none');
+                if (mobileBackdrop) {
+                    mobileBackdrop.classList.remove('opacity-100', 'visible', 'pointer-events-auto');
+                    mobileBackdrop.classList.add('opacity-0', 'invisible', 'pointer-events-none');
+                    mobileBackdrop.setAttribute('aria-hidden', 'true');
+                }
+            }
+        }
+
+        mobileToggle.addEventListener('click', function (e) {
+            e.stopPropagation();
+            const isOpen = mobileToggle.getAttribute('aria-expanded') === 'true';
+            setMobileMenuOpen(!isOpen);
+        });
+
+        if (mobileBackdrop) {
+            mobileBackdrop.addEventListener('click', function () {
+                setMobileMenuOpen(false);
             });
         }
+
+        document.addEventListener('click', function (e) {
+            const isOpen = mobileToggle.getAttribute('aria-expanded') === 'true';
+            if (!isOpen) return;
+            if (!mobileMenu.contains(e.target) && !mobileToggle.contains(e.target)) {
+                setMobileMenuOpen(false);
+            }
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && mobileToggle.getAttribute('aria-expanded') === 'true') {
+                setMobileMenuOpen(false);
+                mobileToggle.focus();
+            }
+        });
     });
     </script>
     @stack('scripts')

@@ -544,7 +544,8 @@
         <form action="{{ route('conversations.messages.send', $conversation->conversation_id) }}"
               method="POST"
               enctype="multipart/form-data"
-              id="message-form">
+              id="message-form"
+              data-allow-double-submit>
             @csrf
 
             <!-- Hidden File Input -->
@@ -720,12 +721,76 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // 3. TC-DM-01: Enter to submit, Shift+Enter for newline, prevent empty & double submission
-    function triggerFormSubmit() {
-        if (isSubmitting) return;
+    function escapeHtml(text) {
+        return String(text ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function showInlineError(msg) {
+        if (errorAlert && errorMessage) {
+            errorMessage.textContent = msg;
+            errorAlert.classList.remove('hidden');
+        }
+    }
+
+    function appendMyMessage(msg) {
+        if (!msg || document.querySelector(`[data-message-id="${msg.message_id}"]`)) {
+            return;
+        }
+        lastKnownMessageId = Math.max(lastKnownMessageId, Number(msg.message_id) || 0);
+
+        const emptyState = document.getElementById('empty-state');
+        if (emptyState) emptyState.remove();
+
+        const msgList = document.getElementById('message-list');
+        if (!msgList) return;
+        msgList.classList.remove('hidden');
+
+        const msgDiv = document.createElement('div');
+        msgDiv.className = 'flex justify-end';
+        msgDiv.setAttribute('data-message-id', msg.message_id);
+
+        let attachmentHtml = '';
+        if (msg.has_attachment && msg.download_url) {
+            attachmentHtml = `
+                <div class="mt-2.5 p-2.5 rounded-xl bg-white/15 border border-white/25 text-white flex items-center justify-between gap-3 text-xs">
+                    <div class="truncate">
+                        <div class="font-medium truncate text-xs">${escapeHtml(msg.attachment_name)}</div>
+                        <div class="text-[10px] opacity-80">${escapeHtml(msg.attachment_size)}</div>
+                    </div>
+                    <a href="${escapeHtml(msg.download_url)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 bg-white/20 hover:bg-white/30 text-white transition">Unduh</a>
+                </div>
+            `;
+        }
+
+        msgDiv.innerHTML = `
+            <div class="max-w-[85%] sm:max-w-[70%]">
+                <div class="p-3.5 sm:p-4 rounded-2xl text-sm leading-relaxed shadow-xs bg-indigo-600 text-white rounded-tr-xs">
+                    ${msg.content ? `<div class="whitespace-pre-wrap break-words">${escapeHtml(msg.content)}</div>` : ''}
+                    ${attachmentHtml}
+                </div>
+                <div class="flex items-center gap-1.5 mt-1 text-[11px] text-slate-400 justify-end mr-1">
+                    <span>${escapeHtml(msg.sent_at || '')}</span>
+                    <span id="msg-status-${escapeHtml(msg.message_id)}" class="inline-flex items-center gap-1 text-slate-400">
+                        <span>Terkirim</span>
+                    </span>
+                </div>
+            </div>
+        `;
+        msgList.appendChild(msgDiv);
+    }
+
+    // 3. TC-DM-01: Enter to submit, Shift+Enter for newline, Optimistic UI with FormData
+    async function submitMessageAjax() {
+        if (isSubmitting || !form) return;
 
         const contentVal = textarea.value.trim();
         const hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
+        const attachedFileName = hasFile ? fileInput.files[0].name : null;
 
         // Prevent empty message without attachment
         if (contentVal.length === 0 && !hasFile) {
@@ -735,40 +800,92 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
+        const formData = new FormData(form);
+        const previousText = textarea.value;
+
+        const emptyState = document.getElementById('empty-state');
+        if (emptyState) emptyState.remove();
+
+        const msgList = document.getElementById('message-list');
+        let tempBubble = null;
+        if (msgList) {
+            msgList.classList.remove('hidden');
+            tempBubble = document.createElement('div');
+            tempBubble.className = 'flex justify-end opacity-75';
+            tempBubble.setAttribute('data-temp-message-id', `temp-${Date.now()}`);
+            tempBubble.innerHTML = `
+                <div class="max-w-[85%] sm:max-w-[70%]">
+                    <div class="p-3.5 sm:p-4 rounded-2xl text-sm leading-relaxed shadow-xs bg-indigo-600 text-white rounded-tr-xs">
+                        ${contentVal ? `<div class="whitespace-pre-wrap break-words">${escapeHtml(contentVal)}</div>` : ''}
+                        ${attachedFileName ? `<div class="mt-1.5 text-[11px] opacity-90 italic">Mengunggah: ${escapeHtml(attachedFileName)}</div>` : ''}
+                    </div>
+                    <div class="flex items-center gap-1.5 mt-1 text-[11px] text-slate-400 justify-end mr-1">
+                        <span>Mengirim...</span>
+                    </div>
+                </div>
+            `;
+            msgList.appendChild(tempBubble);
+            scrollToBottom();
+        }
+
+        textarea.value = '';
+        clearAttachment();
+        if (errorAlert) errorAlert.classList.add('hidden');
+
         isSubmitting = true;
         submitBtn.disabled = true;
         submitBtn.classList.add('opacity-75', 'cursor-not-allowed');
-        form.submit();
+
+        try {
+            const res = await fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formData
+            });
+
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                if (tempBubble) tempBubble.remove();
+                textarea.value = previousText;
+                showInlineError(err.message || 'Gagal mengirim pesan. Periksa kembali isi atau lampiran Anda.');
+                return;
+            }
+
+            const data = await res.json();
+            if (tempBubble) tempBubble.remove();
+
+            if (data.message) {
+                appendMyMessage(data.message);
+                scrollToBottom();
+            }
+        } catch (err) {
+            if (tempBubble) tempBubble.remove();
+            textarea.value = previousText;
+            showInlineError('Terjadi kesalahan koneksi saat mengirim pesan.');
+        } finally {
+            isSubmitting = false;
+            submitBtn.disabled = false;
+            submitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+            if (textarea) textarea.focus();
+        }
     }
 
     if (textarea) {
         textarea.addEventListener('keydown', function(e) {
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                triggerFormSubmit();
+                submitMessageAjax();
             }
         });
     }
 
     if (form) {
         form.addEventListener('submit', function(e) {
-            if (isSubmitting) {
-                e.preventDefault();
-                return;
-            }
-
-            const contentVal = textarea.value.trim();
-            const hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
-
-            if (contentVal.length === 0 && !hasFile) {
-                e.preventDefault();
-                textarea.focus();
-                return;
-            }
-
-            isSubmitting = true;
-            submitBtn.disabled = true;
-            submitBtn.classList.add('opacity-75', 'cursor-not-allowed');
+            e.preventDefault();
+            submitMessageAjax();
         });
     }
 
@@ -779,9 +896,11 @@ document.addEventListener('DOMContentLoaded', function() {
         lastKnownMessageId = parseInt(allMsgNodes[allMsgNodes.length - 1].getAttribute('data-message-id'), 10) || 0;
     }
 
+    let isPollingSync = false;
     async function pollSync() {
-        if (document.hidden) return; // Save resource if tab is in background
+        if (document.hidden || isPollingSync) return; // Save resource if tab is in background or request in-flight
 
+        isPollingSync = true;
         try {
             const res = await fetch(`${syncUrl}?after_id=${lastKnownMessageId}`, {
                 headers: {
@@ -822,7 +941,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     msgList.classList.remove('hidden');
 
                     data.new_messages.forEach(msg => {
-                        lastKnownMessageId = Math.max(lastKnownMessageId, msg.message_id);
+                        if (document.querySelector(`[data-message-id="${msg.message_id}"]`)) {
+                            return;
+                        }
+                        lastKnownMessageId = Math.max(lastKnownMessageId, Number(msg.message_id) || 0);
 
                         const msgDiv = document.createElement('div');
                         msgDiv.className = 'flex justify-start';
@@ -839,11 +961,11 @@ document.addEventListener('DOMContentLoaded', function() {
                                             </svg>
                                         </div>
                                         <div class="truncate">
-                                            <div class="font-medium truncate text-xs">${msg.attachment_name}</div>
-                                            <div class="text-[10px] opacity-75">${msg.attachment_size}</div>
+                                            <div class="font-medium truncate text-xs">${escapeHtml(msg.attachment_name)}</div>
+                                            <div class="text-[10px] opacity-75">${escapeHtml(msg.attachment_size)}</div>
                                         </div>
                                     </div>
-                                    <a href="${msg.download_url}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1">
+                                    <a href="${escapeHtml(msg.download_url)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
                                         </svg>
@@ -855,13 +977,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
                         msgDiv.innerHTML = `
                             <div class="max-w-[85%] sm:max-w-[70%]">
-                                <div class="text-[11px] font-semibold text-slate-500 mb-1 ml-1">@${msg.sender_name || 'Peserta'}</div>
+                                <div class="text-[11px] font-semibold text-slate-500 mb-1 ml-1">@${escapeHtml(msg.sender_name || 'Peserta')}</div>
                                 <div class="p-3.5 sm:p-4 rounded-2xl text-sm leading-relaxed shadow-xs bg-white/85 backdrop-blur-md border border-slate-200/80 text-slate-800 rounded-tl-xs">
-                                    ${msg.content ? `<div class="whitespace-pre-wrap break-words">${msg.content}</div>` : ''}
+                                    ${msg.content ? `<div class="whitespace-pre-wrap break-words">${escapeHtml(msg.content)}</div>` : ''}
                                     ${attachmentHtml}
                                 </div>
                                 <div class="flex items-center gap-1.5 mt-1 text-[11px] text-slate-400 justify-start ml-1">
-                                    <span>${msg.sent_at || ''}</span>
+                                    <span>${escapeHtml(msg.sent_at || '')}</span>
                                 </div>
                             </div>
                         `;
@@ -874,11 +996,19 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         } catch (err) {
             // Silently catch sync network error
+        } finally {
+            isPollingSync = false;
         }
     }
 
-    // Run poll every 3.5 seconds
-    setInterval(pollSync, 3500);
+    document.addEventListener('visibilitychange', function() {
+        if (!document.hidden) {
+            pollSync();
+        }
+    });
+
+    // Run poll every 2.5 seconds
+    setInterval(pollSync, 2500);
 
     // ========================================================
     // MT-A02: Agreement Modals & Live Fee Preview Integration
