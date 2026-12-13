@@ -174,25 +174,4 @@
 
     </div>
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const form = document.getElementById('checkout-confirm-form');
-    const submitBtn = document.getElementById('btn-confirm-checkout');
-
-    if (form && submitBtn) {
-        form.addEventListener('submit', function () {
-            submitBtn.disabled = true;
-            submitBtn.classList.add('opacity-75', 'cursor-not-allowed');
-            submitBtn.innerHTML = `
-                <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-                </svg>
-                <span>Memproses Kesepakatan Final...</span>
-            `;
-        });
-    }
-});
-</script>
 @endsection

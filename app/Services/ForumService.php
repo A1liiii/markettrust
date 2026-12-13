@@ -56,12 +56,12 @@ class ForumService
         $category = $data['category_code'];
         $variantId = $category === 'GENERAL' ? null : ($data['variant_id'] ?? null);
 
-        // Deduplikasi: hindari postingan ganda akibat spam submit dalam jendela 10 detik
+        // Deduplikasi: hindari postingan ganda akibat spam submit pada koneksi lambat (jendela 60 detik)
         $existing = ForumPost::where('author_id', $user->user_id)
             ->where('category_code', $category)
             ->where('title', $data['title'])
             ->where('content', $data['content'])
-            ->where('created_at', '>=', now()->subSeconds(10))
+            ->where('created_at', '>=', now()->subSeconds(60))
             ->latest('post_id')
             ->first();
 
@@ -183,6 +183,22 @@ class ForumService
             if (! $parent) {
                 throw new InvalidArgumentException('Komentar rujukan tidak ditemukan pada postingan ini.');
             }
+        }
+
+        $existing = ForumComment::where('post_id', $post->post_id)
+            ->where('author_id', $user->user_id)
+            ->where('content', $content)
+            ->when(
+                $parentCommentId === null,
+                fn ($query) => $query->whereNull('parent_comment_id'),
+                fn ($query) => $query->where('parent_comment_id', $parentCommentId)
+            )
+            ->where('created_at', '>=', now()->subSeconds(60))
+            ->latest('comment_id')
+            ->first();
+
+        if ($existing) {
+            return $existing;
         }
 
         return ForumComment::create([
