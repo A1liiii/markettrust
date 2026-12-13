@@ -582,8 +582,9 @@
             </div>
 
             <!-- Message Form -->
-            <form id="global-dm-form" enctype="multipart/form-data">
+            <form id="global-dm-form" enctype="multipart/form-data" data-allow-double-submit>
                 <input type="file"
+                       name="attachment"
                        id="global-dm-file-input"
                        class="hidden"
                        accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf">
@@ -600,6 +601,7 @@
 
                     <div class="flex-1">
                         <textarea
+                            name="content"
                             id="global-dm-textarea"
                             rows="1"
                             placeholder="Tulis pesan..."
@@ -670,6 +672,115 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const inboxApiUrl = @json(route('conversations.index'));
     const csrfToken = @json(csrf_token());
+    const dmUserId = @json(auth()->id());
+    const INBOX_CACHE_KEY = dmUserId ? `mt_inbox_${dmUserId}` : null;
+    const THREAD_CACHE_PREFIX = dmUserId ? `mt_thread_${dmUserId}_` : null;
+    const MAX_CACHED_THREADS = 5;
+
+    let inboxCache = null;
+    let isLoadingInbox = false;
+    const threadCache = {};
+    const threadPrefetching = new Set();
+
+    function readJsonStorage(key) {
+        if (!key) return null;
+        try {
+            const raw = sessionStorage.getItem(key);
+            return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function writeJsonStorage(key, value) {
+        if (!key || !value) return;
+        try {
+            sessionStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {
+            // Ignore quota errors
+        }
+    }
+
+    function saveThreadCache(convId, payload) {
+        if (!convId || !payload) return;
+        threadCache[convId] = payload;
+        if (!THREAD_CACHE_PREFIX) return;
+        try {
+            const key = `${THREAD_CACHE_PREFIX}${convId}`;
+            const indexKey = `${THREAD_CACHE_PREFIX}index`;
+            let recentIds = readJsonStorage(indexKey) || [];
+            recentIds = recentIds.filter(id => String(id) !== String(convId));
+            recentIds.unshift(String(convId));
+            while (recentIds.length > MAX_CACHED_THREADS) {
+                const evicted = recentIds.pop();
+                sessionStorage.removeItem(`${THREAD_CACHE_PREFIX}${evicted}`);
+            }
+            writeJsonStorage(indexKey, recentIds);
+            writeJsonStorage(key, payload);
+        } catch (e) {
+            // Ignore storage errors
+        }
+    }
+
+    function getThreadCache(convId) {
+        if (!convId) return null;
+        if (threadCache[convId]) return threadCache[convId];
+        if (!THREAD_CACHE_PREFIX) return null;
+        const stored = readJsonStorage(`${THREAD_CACHE_PREFIX}${convId}`);
+        if (stored) {
+            threadCache[convId] = stored;
+        }
+        return stored;
+    }
+
+    function appendMessageToCache(convId, msg) {
+        if (!convId || !msg) return;
+        const cached = getThreadCache(convId);
+        if (!cached) return;
+        if (!Array.isArray(cached.messages)) cached.messages = [];
+        if (cached.messages.some(m => Number(m.message_id) === Number(msg.message_id))) return;
+        cached.messages.push(msg);
+        if (cached.messages.length > 40) {
+            cached.messages = cached.messages.slice(-40);
+        }
+        saveThreadCache(convId, cached);
+    }
+
+    function clearAllDmCaches() {
+        try {
+            if (INBOX_CACHE_KEY) sessionStorage.removeItem(INBOX_CACHE_KEY);
+            if (THREAD_CACHE_PREFIX) {
+                const toRemove = [];
+                for (let i = 0; i < sessionStorage.length; i++) {
+                    const k = sessionStorage.key(i);
+                    if (k && k.startsWith(THREAD_CACHE_PREFIX)) {
+                        toRemove.push(k);
+                    }
+                }
+                toRemove.forEach(k => sessionStorage.removeItem(k));
+            }
+        } catch (e) {}
+    }
+
+    async function prefetchThread(convId) {
+        if (!convId || threadPrefetching.has(String(convId)) || getThreadCache(convId)) return;
+        threadPrefetching.add(String(convId));
+        try {
+            const res = await fetch(`/conversations/${convId}`, {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            saveThreadCache(convId, data);
+        } catch (e) {
+            // Silent prefetch error
+        } finally {
+            threadPrefetching.delete(String(convId));
+        }
+    }
 
     let activeConversationId = null;
     let syncUrl = null;
@@ -798,12 +909,107 @@ document.addEventListener('DOMContentLoaded', function() {
         loadInboxList();
     }
 
-    // Fetch and Render Inbox List as Bubble Pop Cards
-    async function loadInboxList() {
-        inboxLoading.classList.remove('hidden');
-        inboxEmpty.classList.add('hidden');
+    // Render Inbox payload into DOM (used by both cache & live fetch)
+    function renderInboxPayload(data) {
+        if (!data) return;
+        if (inboxLoading) inboxLoading.classList.add('hidden');
+
+        // Update badge counters
+        const unreadCount = data.total_unread || 0;
+        if (unreadCount > 0) {
+            totalUnreadBadge.textContent = unreadCount;
+            totalUnreadBadge.classList.remove('hidden');
+            if (launcherBadge) {
+                launcherBadge.textContent = unreadCount;
+                launcherBadge.classList.remove('hidden');
+            }
+            if (launcherBtn) launcherBtn.classList.add('has-unread');
+        } else {
+            totalUnreadBadge.classList.add('hidden');
+            if (launcherBadge) launcherBadge.classList.add('hidden');
+            if (launcherBtn) launcherBtn.classList.remove('has-unread');
+        }
+
+        if (!inboxList) return;
         inboxList.innerHTML = '';
 
+        if (!data.conversations || data.conversations.length === 0) {
+            if (inboxEmpty) inboxEmpty.classList.remove('hidden');
+            return;
+        }
+        if (inboxEmpty) inboxEmpty.classList.add('hidden');
+
+        data.conversations.forEach(conv => {
+            const item = document.createElement('div');
+            item.className = 'dm-bubble-pop-card p-2.5 flex items-center justify-between gap-2.5';
+            item.setAttribute('data-conv-id', conv.conversation_id);
+
+            const avatarLetter = (conv.other_user?.username || '?').substring(0, 1).toUpperCase();
+            const unreadPill = conv.unread_count > 0
+                ? `<span class="bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-[9px] font-bold px-2 py-0.2 rounded-full shrink-0 shadow-xs">${conv.unread_count}</span>`
+                : '';
+
+            const badgeBg = conv.context_type === 'MARKETPLACE'
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200/60'
+                : (conv.context_type === 'FORUM' ? 'bg-purple-50 text-purple-700 border-purple-200/60' : 'bg-indigo-50 text-indigo-700 border-indigo-200/60');
+            const contextLabel = conv.context_type === 'AGREEMENT' ? 'KESEPAKATAN' : conv.context_type;
+
+            item.innerHTML = `
+                <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                    <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs mt-0.5">
+                        ${avatarLetter}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-baseline justify-between gap-1.5 min-w-0 w-full mb-0.5">
+                            <span class="font-bold text-xs text-slate-900 truncate flex-1">@${conv.other_user?.username || 'Pengguna'}</span>
+                            <span class="text-[9px] text-slate-400 shrink-0 ml-1">${conv.updated_at || ''}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 min-w-0 mb-1">
+                            <span class="text-[8px] uppercase font-bold px-1.5 py-0.2 rounded border ${badgeBg} shrink-0">
+                                ${contextLabel}
+                            </span>
+                            ${conv.context_title && conv.context_title !== 'Percakapan Pribadi' ? `
+                                <span class="text-[9px] text-slate-500 font-medium truncate max-w-[130px] inline-flex items-center gap-1 bg-slate-100 border border-slate-200/60 px-1.5 py-0.2 rounded shrink-0" title="${conv.context_title}">
+                                    <span class="truncate">${conv.context_title}</span>
+                                </span>
+                            ` : ''}
+                        </div>
+                        <p class="text-[11px] text-slate-500 truncate font-normal">${conv.last_message ? conv.last_message.content : 'Belum ada pesan.'}</p>
+                    </div>
+                </div>
+                ${unreadPill ? `<div class="shrink-0 self-center ml-2">${unreadPill}</div>` : ''}
+            `;
+
+            item.addEventListener('mouseenter', function() {
+                prefetchThread(conv.conversation_id);
+            });
+            item.addEventListener('touchstart', function() {
+                prefetchThread(conv.conversation_id);
+            }, { passive: true });
+            item.addEventListener('click', function() {
+                openThread(conv.conversation_id, conv);
+            });
+
+            inboxList.appendChild(item);
+        });
+    }
+
+    // Fetch and Render Inbox List with Stale-While-Revalidate Cache
+    async function loadInboxList(isBackground = false) {
+        if (isLoadingInbox) return;
+
+        // Instant zero-spinner render from cache if available
+        const cached = inboxCache || readJsonStorage(INBOX_CACHE_KEY);
+        if (cached) {
+            inboxCache = cached;
+            renderInboxPayload(cached);
+        } else if (!isBackground) {
+            if (inboxLoading) inboxLoading.classList.remove('hidden');
+            if (inboxEmpty) inboxEmpty.classList.add('hidden');
+            if (inboxList) inboxList.innerHTML = '';
+        }
+
+        isLoadingInbox = true;
         try {
             const res = await fetch(inboxApiUrl, {
                 headers: {
@@ -815,94 +1021,193 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!res.ok) return;
 
             const data = await res.json();
-            inboxLoading.classList.add('hidden');
+            inboxCache = data;
+            writeJsonStorage(INBOX_CACHE_KEY, data);
+            renderInboxPayload(data);
 
-            // Update badge counters
-            const unreadCount = data.total_unread || 0;
-            if (unreadCount > 0) {
-                totalUnreadBadge.textContent = unreadCount;
-                totalUnreadBadge.classList.remove('hidden');
-                if (launcherBadge) {
-                    launcherBadge.textContent = unreadCount;
-                    launcherBadge.classList.remove('hidden');
-                }
-                if (launcherBtn) launcherBtn.classList.add('has-unread');
-            } else {
-                totalUnreadBadge.classList.add('hidden');
-                if (launcherBadge) launcherBadge.classList.add('hidden');
-                if (launcherBtn) launcherBtn.classList.remove('has-unread');
-            }
-
-            if (!data.conversations || data.conversations.length === 0) {
-                inboxEmpty.classList.remove('hidden');
-                return;
-            }
-
-            data.conversations.forEach(conv => {
-                const item = document.createElement('div');
-                item.className = 'dm-bubble-pop-card p-2.5 flex items-center justify-between gap-2.5';
-                item.setAttribute('data-conv-id', conv.conversation_id);
-
-                const avatarLetter = (conv.other_user?.username || '?').substring(0, 1).toUpperCase();
-                const unreadPill = conv.unread_count > 0 
-                    ? `<span class="bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-[9px] font-bold px-2 py-0.2 rounded-full shrink-0 shadow-xs">${conv.unread_count}</span>` 
-                    : '';
-
-                const badgeBg = conv.context_type === 'MARKETPLACE' 
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200/60' 
-                    : (conv.context_type === 'FORUM' ? 'bg-purple-50 text-purple-700 border-purple-200/60' : 'bg-indigo-50 text-indigo-700 border-indigo-200/60');
-                const contextLabel = conv.context_type === 'AGREEMENT' ? 'KESEPAKATAN' : conv.context_type;
-
-                item.innerHTML = `
-                    <div class="flex items-start gap-2.5 min-w-0 flex-1">
-                        <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs mt-0.5">
-                            ${avatarLetter}
-                        </div>
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-baseline justify-between gap-1.5 min-w-0 w-full mb-0.5">
-                                <span class="font-bold text-xs text-slate-900 truncate flex-1">@${conv.other_user?.username || 'Pengguna'}</span>
-                                <span class="text-[9px] text-slate-400 shrink-0 ml-1">${conv.updated_at || ''}</span>
-                            </div>
-                            <div class="flex items-center gap-1.5 min-w-0 mb-1">
-                                <span class="text-[8px] uppercase font-bold px-1.5 py-0.2 rounded border ${badgeBg} shrink-0">
-                                    ${contextLabel}
-                                </span>
-                                ${conv.context_title && conv.context_title !== 'Percakapan Pribadi' ? `
-                                    <span class="text-[9px] text-slate-500 font-medium truncate max-w-[130px] inline-flex items-center gap-1 bg-slate-100 border border-slate-200/60 px-1.5 py-0.2 rounded shrink-0" title="${conv.context_title}">
-                                        <span class="truncate">${conv.context_title}</span>
-                                    </span>
-                                ` : ''}
-                            </div>
-                            <p class="text-[11px] text-slate-500 truncate font-normal">${conv.last_message ? conv.last_message.content : 'Belum ada pesan.'}</p>
-                        </div>
-                    </div>
-                    ${unreadPill ? `<div class="shrink-0 self-center ml-2">${unreadPill}</div>` : ''}
-                `;
-
-                item.addEventListener('click', function() {
-                    openThread(conv.conversation_id);
+            // Auto-prefetch top 3 conversations in background
+            if (Array.isArray(data.conversations) && !document.hidden) {
+                data.conversations.slice(0, 3).forEach(conv => {
+                    prefetchThread(conv.conversation_id);
                 });
-
-                inboxList.appendChild(item);
-            });
+            }
         } catch (e) {
-            inboxLoading.classList.add('hidden');
+            if (inboxLoading) inboxLoading.classList.add('hidden');
+        } finally {
+            isLoadingInbox = false;
         }
     }
 
-    // Open View 2: Thread View
-    async function openThread(convId) {
+    function applyThreadPayload(data) {
+        if (!data) return;
+        if (threadLoading) threadLoading.classList.add('hidden');
+
+        // Set Opponent Info
+        const otherName = data.other_user?.username || 'Pengguna';
+        threadUsername.innerHTML = `@<span>${otherName}</span>`;
+        threadAvatar.textContent = otherName.substring(0, 1).toUpperCase();
+        sendUrl = data.send_url;
+        syncUrl = data.sync_url;
+
+        // Context Ribbon
+        if (data.context && data.context.title && threadContext) {
+            if (contextBadge) contextBadge.textContent = data.context.type || '';
+            if (contextTitle) contextTitle.textContent = data.context.title;
+            if (contextPrice) contextPrice.textContent = data.context.price || '';
+            threadContext.classList.remove('hidden');
+            threadContext.classList.add('flex');
+        } else if (threadContext) {
+            threadContext.classList.add('hidden');
+        }
+
+        // Agreement UI Handling in Drawer
+        const agreementCard = document.getElementById('global-dm-agreement-card');
+        const agreementStatus = document.getElementById('global-dm-agreement-status');
+        const agreementRev = document.getElementById('global-dm-agreement-rev');
+        const agreementTitle = document.getElementById('global-dm-agreement-title');
+        const agreementAction = document.getElementById('global-dm-agreement-action-link');
+        const triggerBar = document.getElementById('global-dm-agreement-trigger-bar');
+        const inchatSheet = document.getElementById('global-dm-inchat-sheet');
+
+        const displayPrice = document.getElementById('global-dm-agr-display-price');
+        const displayFee = document.getElementById('global-dm-agr-display-fee');
+        const displayTotal = document.getElementById('global-dm-agr-display-total');
+        const displayDelivery = document.getElementById('global-dm-agr-display-delivery');
+
+        const recipientActions = document.getElementById('global-dm-agr-recipient-actions');
+        const proposerWaiting = document.getElementById('global-dm-agr-proposer-waiting');
+        const finalizedArea = document.getElementById('global-dm-agr-finalized-area');
+        const rejectedActions = document.getElementById('global-dm-agr-rejected-actions');
+        const rejectionBox = document.getElementById('global-dm-agr-rejection-box');
+        const rejectionText = document.getElementById('global-dm-agr-rejection-text');
+        const rejectInputArea = document.getElementById('global-dm-reject-input-area');
+        const txLink = document.getElementById('global-dm-agr-tx-link');
+
+        currentAgreementData = data.agreement;
+        currentThreadData = data;
+
+        if (rejectInputArea) rejectInputArea.classList.add('hidden');
+        if (inchatSheet) inchatSheet.classList.add('hidden');
+
+        if (data.agreement && data.agreement.status !== 'CANCELLED') {
+            if (triggerBar) triggerBar.classList.add('hidden');
+            if (agreementCard) {
+                agreementCard.classList.remove('hidden');
+                if (agreementStatus) agreementStatus.textContent = data.agreement.status;
+                if (agreementRev) agreementRev.textContent = `Rev #${data.agreement.revision_no}`;
+                if (agreementTitle) agreementTitle.textContent = data.agreement.item_title;
+                if (agreementAction) agreementAction.href = data.full_url;
+
+                if (displayPrice) displayPrice.textContent = 'Rp ' + Number(data.agreement.base_price).toLocaleString('id-ID');
+                if (displayFee) displayFee.textContent = 'Rp ' + Number(data.agreement.fee_amount).toLocaleString('id-ID');
+                if (displayTotal) displayTotal.textContent = 'Rp ' + Number(data.agreement.buyer_total).toLocaleString('id-ID');
+                if (displayDelivery) {
+                    const methodLabel = data.agreement.delivery_method === 'INSTANT' ? 'Instant Code' : 'Chat DM';
+                    displayDelivery.textContent = `${methodLabel} (${data.agreement.delivery_within_minutes} menit)`;
+                }
+
+                if (data.agreement.status === 'DRAFT') {
+                    const isBuyer = data.current_user_id === data.agreement.buyer_id;
+                    const isSeller = data.current_user_id === data.agreement.seller_id;
+                    const myAccepted = (isBuyer && data.agreement.buyer_accepted_at) || (isSeller && data.agreement.seller_accepted_at);
+
+                    if (!myAccepted) {
+                        if (recipientActions) recipientActions.classList.remove('hidden');
+                        if (proposerWaiting) proposerWaiting.classList.add('hidden');
+                    } else {
+                        if (recipientActions) recipientActions.classList.add('hidden');
+                        if (proposerWaiting) proposerWaiting.classList.remove('hidden');
+                    }
+                    if (finalizedArea) finalizedArea.classList.add('hidden');
+                    if (rejectedActions) rejectedActions.classList.add('hidden');
+                    if (rejectionBox) rejectionBox.classList.add('hidden');
+                } else if (data.agreement.status === 'FINALIZED') {
+                    if (recipientActions) recipientActions.classList.add('hidden');
+                    if (proposerWaiting) proposerWaiting.classList.add('hidden');
+                    if (finalizedArea) finalizedArea.classList.remove('hidden');
+                    if (rejectedActions) rejectedActions.classList.add('hidden');
+                    if (rejectionBox) rejectionBox.classList.add('hidden');
+                    if (txLink && data.agreement.transaction_id) {
+                        txLink.href = `/transactions/${data.agreement.transaction_id}`;
+                    }
+                } else if (data.agreement.status === 'REJECTED') {
+                    if (recipientActions) recipientActions.classList.add('hidden');
+                    if (proposerWaiting) proposerWaiting.classList.add('hidden');
+                    if (finalizedArea) finalizedArea.classList.add('hidden');
+                    if (rejectedActions) rejectedActions.classList.remove('hidden');
+                    if (rejectionBox) {
+                        rejectionBox.classList.remove('hidden');
+                        if (rejectionText) rejectionText.textContent = data.agreement.rejection_reason || 'Pihak lawan menolak usulan kesepakatan ini.';
+                    }
+                } else {
+                    if (recipientActions) recipientActions.classList.add('hidden');
+                    if (proposerWaiting) proposerWaiting.classList.add('hidden');
+                    if (finalizedArea) finalizedArea.classList.add('hidden');
+                    if (rejectedActions) rejectedActions.classList.add('hidden');
+                    if (rejectionBox) rejectionBox.classList.add('hidden');
+                }
+            }
+        } else {
+            if (agreementCard) agreementCard.classList.add('hidden');
+            if (triggerBar) triggerBar.classList.remove('hidden');
+        }
+
+        // Render Messages
+        messageList.innerHTML = '';
+        lastMessageId = 0;
+        if (!data.messages || data.messages.length === 0) {
+            if (threadEmpty) threadEmpty.classList.remove('hidden');
+        } else {
+            if (threadEmpty) threadEmpty.classList.add('hidden');
+            data.messages.forEach(msg => appendMessage(msg));
+        }
+
+        scrollToBottom();
+    }
+
+    // Open View 2: Thread View (Zero-Spinner SWR when cached)
+    async function openThread(convId, meta = null) {
         inboxView.classList.add('hidden');
         threadView.classList.remove('hidden');
-        threadLoading.classList.remove('hidden');
         threadEmpty.classList.add('hidden');
-        threadUsername.innerHTML = '@<span>Memuat...</span>';
-        threadAvatar.textContent = '...';
-        threadContext.classList.add('hidden');
-        threadContext.classList.remove('flex');
         messageList.innerHTML = '';
         activeConversationId = convId;
         hideDrawerError();
+
+        // Populate header immediately from inbox meta (never flash @Memuat... when known)
+        const cached = getThreadCache(convId);
+        const initialMeta = meta || (inboxCache?.conversations || []).find(c => String(c.conversation_id) === String(convId));
+        if (initialMeta?.other_user?.username) {
+            const name = initialMeta.other_user.username;
+            threadUsername.innerHTML = `@<span>${name}</span>`;
+            threadAvatar.textContent = name.substring(0, 1).toUpperCase();
+        } else if (!cached) {
+            threadUsername.innerHTML = '@<span>Memuat...</span>';
+            threadAvatar.textContent = '...';
+        }
+
+        if (initialMeta?.context_title && threadContext) {
+            if (contextBadge) contextBadge.textContent = initialMeta.context_type || '';
+            if (contextTitle) contextTitle.textContent = initialMeta.context_title;
+            threadContext.classList.remove('hidden');
+            threadContext.classList.add('flex');
+        } else if (!cached && threadContext) {
+            threadContext.classList.add('hidden');
+            threadContext.classList.remove('flex');
+        }
+
+        if (cached) {
+            applyThreadPayload(cached);
+            if (textarea) textarea.focus();
+
+            // Incremental sync immediately in background
+            pollThreadSync();
+            if (syncTimer) clearInterval(syncTimer);
+            syncTimer = setInterval(pollThreadSync, 2500);
+            return;
+        }
+
+        if (threadLoading) threadLoading.classList.remove('hidden');
 
         try {
             const res = await fetch(`/conversations/${convId}`, {
@@ -913,142 +1218,30 @@ document.addEventListener('DOMContentLoaded', function() {
             });
 
             if (!res.ok) {
+                const errText = await res.text().catch(() => '');
+                console.error('Gagal memuat obrolan:', res.status, errText);
+                if (threadLoading) threadLoading.classList.add('hidden');
                 alert('Gagal memuat obrolan.');
                 showInboxView();
                 return;
             }
 
             const data = await res.json();
-            threadLoading.classList.add('hidden');
+            saveThreadCache(convId, data);
 
-            // Set Opponent Info
-            const otherName = data.other_user?.username || 'Pengguna';
-            threadUsername.innerHTML = `@<span>${otherName}</span>`;
-            threadAvatar.textContent = otherName.substring(0, 1).toUpperCase();
-            sendUrl = data.send_url;
-            syncUrl = data.sync_url;
+            // Guard in case user switched thread while request was in-flight
+            if (String(activeConversationId) !== String(convId)) return;
 
-            // Context Ribbon
-            if (data.context && data.context.title) {
-                contextBadge.textContent = data.context.type;
-                contextTitle.textContent = data.context.title;
-                contextPrice.textContent = data.context.price || '';
-                threadContext.classList.remove('hidden');
-                threadContext.classList.add('flex');
-            } else {
-                threadContext.classList.add('hidden');
-            }
-
-            // Agreement UI Handling in Drawer
-            const agreementCard = document.getElementById('global-dm-agreement-card');
-            const agreementStatus = document.getElementById('global-dm-agreement-status');
-            const agreementRev = document.getElementById('global-dm-agreement-rev');
-            const agreementTitle = document.getElementById('global-dm-agreement-title');
-            const agreementAction = document.getElementById('global-dm-agreement-action-link');
-            const triggerBar = document.getElementById('global-dm-agreement-trigger-bar');
-            const inchatSheet = document.getElementById('global-dm-inchat-sheet');
-
-            const displayPrice = document.getElementById('global-dm-agr-display-price');
-            const displayFee = document.getElementById('global-dm-agr-display-fee');
-            const displayTotal = document.getElementById('global-dm-agr-display-total');
-            const displayDelivery = document.getElementById('global-dm-agr-display-delivery');
-
-            const recipientActions = document.getElementById('global-dm-agr-recipient-actions');
-            const proposerWaiting = document.getElementById('global-dm-agr-proposer-waiting');
-            const finalizedArea = document.getElementById('global-dm-agr-finalized-area');
-            const rejectedActions = document.getElementById('global-dm-agr-rejected-actions');
-            const rejectionBox = document.getElementById('global-dm-agr-rejection-box');
-            const rejectionText = document.getElementById('global-dm-agr-rejection-text');
-            const rejectInputArea = document.getElementById('global-dm-reject-input-area');
-            const txLink = document.getElementById('global-dm-agr-tx-link');
-
-            currentAgreementData = data.agreement;
-            currentThreadData = data;
-
-            if (rejectInputArea) rejectInputArea.classList.add('hidden');
-            if (inchatSheet) inchatSheet.classList.add('hidden');
-
-            if (data.agreement && data.agreement.status !== 'CANCELLED') {
-                if (triggerBar) triggerBar.classList.add('hidden');
-                if (agreementCard) {
-                    agreementCard.classList.remove('hidden');
-                    if (agreementStatus) agreementStatus.textContent = data.agreement.status;
-                    if (agreementRev) agreementRev.textContent = `Rev #${data.agreement.revision_no}`;
-                    if (agreementTitle) agreementTitle.textContent = data.agreement.item_title;
-                    if (agreementAction) agreementAction.href = data.full_url;
-
-                    if (displayPrice) displayPrice.textContent = 'Rp ' + Number(data.agreement.base_price).toLocaleString('id-ID');
-                    if (displayFee) displayFee.textContent = 'Rp ' + Number(data.agreement.fee_amount).toLocaleString('id-ID');
-                    if (displayTotal) displayTotal.textContent = 'Rp ' + Number(data.agreement.buyer_total).toLocaleString('id-ID');
-                    if (displayDelivery) {
-                        const methodLabel = data.agreement.delivery_method === 'INSTANT' ? 'Instant Code' : 'Chat DM';
-                        displayDelivery.textContent = `${methodLabel} (${data.agreement.delivery_within_minutes} menit)`;
-                    }
-
-                    if (data.agreement.status === 'DRAFT') {
-                        const isBuyer = data.current_user_id === data.agreement.buyer_id;
-                        const isSeller = data.current_user_id === data.agreement.seller_id;
-                        const myAccepted = (isBuyer && data.agreement.buyer_accepted_at) || (isSeller && data.agreement.seller_accepted_at);
-
-                        if (!myAccepted) {
-                            if (recipientActions) recipientActions.classList.remove('hidden');
-                            if (proposerWaiting) proposerWaiting.classList.add('hidden');
-                        } else {
-                            if (recipientActions) recipientActions.classList.add('hidden');
-                            if (proposerWaiting) proposerWaiting.classList.remove('hidden');
-                        }
-                        if (finalizedArea) finalizedArea.classList.add('hidden');
-                        if (rejectedActions) rejectedActions.classList.add('hidden');
-                        if (rejectionBox) rejectionBox.classList.add('hidden');
-                    } else if (data.agreement.status === 'FINALIZED') {
-                        if (recipientActions) recipientActions.classList.add('hidden');
-                        if (proposerWaiting) proposerWaiting.classList.add('hidden');
-                        if (finalizedArea) finalizedArea.classList.remove('hidden');
-                        if (rejectedActions) rejectedActions.classList.add('hidden');
-                        if (rejectionBox) rejectionBox.classList.add('hidden');
-                        if (txLink && data.agreement.transaction_id) {
-                            txLink.href = `/transactions/${data.agreement.transaction_id}`;
-                        }
-                    } else if (data.agreement.status === 'REJECTED') {
-                        if (recipientActions) recipientActions.classList.add('hidden');
-                        if (proposerWaiting) proposerWaiting.classList.add('hidden');
-                        if (finalizedArea) finalizedArea.classList.add('hidden');
-                        if (rejectedActions) rejectedActions.classList.remove('hidden');
-                        if (rejectionBox) {
-                            rejectionBox.classList.remove('hidden');
-                            if (rejectionText) rejectionText.textContent = data.agreement.rejection_reason || 'Pihak lawan menolak usulan kesepakatan ini.';
-                        }
-                    } else {
-                        if (recipientActions) recipientActions.classList.add('hidden');
-                        if (proposerWaiting) proposerWaiting.classList.add('hidden');
-                        if (finalizedArea) finalizedArea.classList.add('hidden');
-                        if (rejectedActions) rejectedActions.classList.add('hidden');
-                        if (rejectionBox) rejectionBox.classList.add('hidden');
-                    }
-                }
-            } else {
-                if (agreementCard) agreementCard.classList.add('hidden');
-                // Tampilkan tombol Buat Kesepakatan jika belum ada agreement aktif
-                if (triggerBar) triggerBar.classList.remove('hidden');
-            }
-
-            // Render Messages
-            lastMessageId = 0;
-            if (!data.messages || data.messages.length === 0) {
-                threadEmpty.classList.remove('hidden');
-            } else {
-                data.messages.forEach(msg => appendMessage(msg));
-            }
-
-            scrollToBottom();
+            applyThreadPayload(data);
             if (textarea) textarea.focus();
 
-            // Start Sync Interval (3.5s)
+            // Start Sync Interval (2.5s)
             if (syncTimer) clearInterval(syncTimer);
-            syncTimer = setInterval(pollThreadSync, 3500);
+            syncTimer = setInterval(pollThreadSync, 2500);
 
         } catch (e) {
-            threadLoading.classList.add('hidden');
+            console.error('Gangguan saat memuat obrolan:', e);
+            if (threadLoading) threadLoading.classList.add('hidden');
             alert('Gangguan jaringan saat memuat pesan.');
             showInboxView();
         }
@@ -1180,10 +1373,12 @@ document.addEventListener('DOMContentLoaded', function() {
         messageList.appendChild(bubbleWrapper);
     }
 
-    // Polling Sync Thread
+    // Polling Sync Thread (in-flight guard + Page Visibility API)
+    let isPollingThread = false;
     async function pollThreadSync() {
-        if (!activeConversationId || !syncUrl) return;
+        if (!activeConversationId || !syncUrl || document.hidden || isPollingThread) return;
 
+        isPollingThread = true;
         try {
             const res = await fetch(`${syncUrl}?after_id=${lastMessageId}&last_id=${lastMessageId}`, {
                 headers: {
@@ -1198,7 +1393,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
             // Append new incoming messages
             if (data.new_messages && data.new_messages.length > 0) {
-                data.new_messages.forEach(msg => appendMessage(msg));
+                data.new_messages.forEach(msg => {
+                    appendMessage(msg);
+                    appendMessageToCache(activeConversationId, msg);
+                });
                 scrollToBottom();
             }
 
@@ -1212,10 +1410,18 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         } catch (e) {
             // Silently continue polling
+        } finally {
+            isPollingThread = false;
         }
     }
 
-    // Message Form Submission
+    document.addEventListener('visibilitychange', function() {
+        if (!document.hidden && activeConversationId && syncUrl) {
+            pollThreadSync();
+        }
+    });
+
+    // Message Form Submission (Optimistic UI + FormData)
     if (form) {
         form.addEventListener('submit', async function(e) {
             e.preventDefault();
@@ -1223,17 +1429,52 @@ document.addEventListener('DOMContentLoaded', function() {
 
             const content = textarea.value.trim();
             const hasFile = fileInput.files && fileInput.files.length > 0;
+            const attachedFileName = hasFile ? fileInput.files[0].name : null;
 
             if (!content && !hasFile) return;
+
+            const formData = new FormData(form);
+            if (!formData.has('_token')) formData.append('_token', csrfToken);
+            if (content) formData.set('content', content);
+            if (hasFile) formData.set('attachment', fileInput.files[0]);
+
+            // Optimistic UI bubble
+            const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+            const tempBubble = document.createElement('div');
+            tempBubble.className = 'flex justify-end opacity-75';
+            tempBubble.setAttribute('data-dm-temp-id', tempId);
+            const escapedContent = content
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+            const escapedFile = attachedFileName
+                ? attachedFileName.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                : '';
+            tempBubble.innerHTML = `
+                <div class="max-w-[85%]">
+                    <div class="p-3 rounded-2xl text-sm leading-relaxed shadow-xs bg-indigo-600 text-white rounded-tr-xs">
+                        ${escapedContent ? `<div class="whitespace-pre-wrap break-words">${escapedContent}</div>` : ''}
+                        ${escapedFile ? `<div class="mt-1.5 text-[11px] opacity-90 italic">Mengunggah: ${escapedFile}</div>` : ''}
+                    </div>
+                    <div class="flex items-center gap-1 mt-1 text-[10px] text-slate-400 justify-end mr-1">
+                        <span>Mengirim...</span>
+                    </div>
+                </div>
+            `;
+            if (threadEmpty) threadEmpty.classList.add('hidden');
+            messageList.appendChild(tempBubble);
+            scrollToBottom();
+
+            const previousText = textarea.value;
+            textarea.value = '';
+            clearAttachment();
+            hideDrawerError();
 
             isSubmitting = true;
             submitBtn.disabled = true;
             submitBtn.classList.add('opacity-60', 'cursor-not-allowed');
-
-            const formData = new FormData();
-            formData.append('_token', csrfToken);
-            if (content) formData.append('content', content);
-            if (hasFile) formData.append('attachment', fileInput.files[0]);
 
             try {
                 const res = await fetch(sendUrl, {
@@ -1246,22 +1487,25 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
 
                 if (!res.ok) {
-                    const err = await res.json();
+                    const err = await res.json().catch(() => ({}));
+                    tempBubble.remove();
+                    textarea.value = previousText;
                     showDrawerError(err.message || 'Gagal mengirim pesan.');
                     return;
                 }
 
                 const data = await res.json();
-                textarea.value = '';
-                clearAttachment();
-                hideDrawerError();
+                tempBubble.remove();
 
                 if (data.message) {
                     appendMessage(data.message);
+                    appendMessageToCache(activeConversationId, data.message);
                     scrollToBottom();
                 }
 
             } catch (e) {
+                tempBubble.remove();
+                textarea.value = previousText;
                 showDrawerError('Terjadi kesalahan koneksi saat mengirim pesan.');
             } finally {
                 isSubmitting = false;
@@ -1893,6 +2137,14 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
+    // Clear DM caches on logout
+    document.addEventListener('submit', function(e) {
+        const submittedForm = e.target;
+        if (submittedForm && submittedForm.action && submittedForm.action.includes('/logout')) {
+            clearAllDmCaches();
+        }
+    }, true);
+
     // Check URL parameters for ?open_dm={id} on page load
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.has('open_dm')) {
@@ -1901,8 +2153,17 @@ document.addEventListener('DOMContentLoaded', function() {
             window.openGlobalDmDrawer(targetConvId || null);
         }, 200);
     } else {
-        // Automatically fetch inbox unread count for launcher badge
-        loadInboxList();
+        // Hydrate inbox badge immediately from cache, then prefetch after 500ms
+        const cachedInbox = readJsonStorage(INBOX_CACHE_KEY);
+        if (cachedInbox) {
+            inboxCache = cachedInbox;
+            renderInboxPayload(cachedInbox);
+        }
+        setTimeout(() => {
+            if (!document.hidden) {
+                loadInboxList(true);
+            }
+        }, 500);
     }
 });
 </script>

@@ -19,7 +19,7 @@ class NotificationController extends Controller
         $filter = (string) $request->query('filter', 'all');
 
         $query = $user->notifications()
-            ->with(['transaction.agreement'])
+            ->select(['notification_id', 'user_id', 'transaction_id', 'event_type', 'message', 'read_at', 'created_at'])
             ->latest('notification_id');
 
         if ($filter === 'unread') {
@@ -28,13 +28,13 @@ class NotificationController extends Controller
             $query->read();
         }
 
-        $notifications = $query->paginate(15)->withQueryString();
-
         $unreadCount = $user->notifications()->unread()->count();
         $totalCount = $user->notifications()->count();
         $readCount = max(0, $totalCount - $unreadCount);
 
         if ($request->wantsJson()) {
+            $notifications = $query->limit(15)->get();
+
             return response()->json([
                 'success' => true,
                 'unread_count' => $unreadCount,
@@ -58,6 +58,8 @@ class NotificationController extends Controller
                 }),
             ]);
         }
+
+        $notifications = $query->with(['transaction.agreement'])->paginate(15)->withQueryString();
 
         return view('notifications.index', [
             'notifications' => $notifications,

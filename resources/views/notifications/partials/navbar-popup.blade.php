@@ -93,15 +93,7 @@
     </div>
 
     <!-- Footer Popup -->
-    <div class="p-2.5 sm:p-3 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between text-xs shrink-0">
-        <a href="{{ route('notifications.index') }}"
-           class="font-semibold text-indigo-600 hover:text-indigo-700 transition flex items-center gap-1 text-[11px]">
-            <span>Buka Halaman Lengkap</span>
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
-            </svg>
-        </a>
-
+    <div class="p-2.5 sm:p-3 border-t border-slate-100 bg-slate-50/70 flex items-center justify-end text-xs shrink-0">
         <button type="button"
                 onclick="closeNavbarNotifPopup()"
                 class="glass-btn-secondary text-[11px] py-1 px-2.5 active:scale-95 transition-all duration-150">
@@ -111,8 +103,99 @@
 </div>
 
 <script>
+const notifUserId = @json(auth()->id());
+const NOTIF_CACHE_KEY = notifUserId ? `mt_notifs_${notifUserId}` : null;
 let currentPopupFilter = 'all';
 let popupNotificationsData = [];
+let popupCacheLoaded = false;
+let lastNotifSignature = '';
+let isFetchingNotifs = false;
+let notifPollTimer = null;
+
+function buildNotifSignature(data) {
+    if (!data) return '';
+    return `${data.unread_count}|${data.total_count}|${(data.notifications || []).map(n => `${n.notification_id}:${n.is_read ? 1 : 0}`).join(',')}`;
+}
+
+function readNotifCache() {
+    if (!NOTIF_CACHE_KEY) return null;
+    try {
+        const raw = sessionStorage.getItem(NOTIF_CACHE_KEY);
+        return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function writeNotifCache(data) {
+    if (!NOTIF_CACHE_KEY || !data) return;
+    try {
+        sessionStorage.setItem(NOTIF_CACHE_KEY, JSON.stringify({
+            unread_count: data.unread_count || 0,
+            total_count: data.total_count || 0,
+            notifications: data.notifications || [],
+        }));
+    } catch (e) {
+        // Ignore storage quota errors
+    }
+}
+
+function applyNotifPayload(data, shouldRenderList) {
+    if (!data) return;
+    popupNotificationsData = data.notifications || [];
+    popupCacheLoaded = true;
+
+    updateNavbarUnreadBadge(data.unread_count || 0);
+
+    const unreadBadge = document.getElementById('popup-notif-unread-count');
+    if (unreadBadge) {
+        if (data.unread_count > 0) {
+            unreadBadge.textContent = data.unread_count > 99 ? '99+' : data.unread_count;
+            unreadBadge.classList.remove('hidden');
+        } else {
+            unreadBadge.classList.add('hidden');
+        }
+    }
+
+    const countAll = document.getElementById('popup-count-all');
+    if (countAll) countAll.textContent = data.total_count ?? 0;
+
+    const countUnread = document.getElementById('popup-count-unread');
+    if (countUnread) countUnread.textContent = data.unread_count ?? 0;
+
+    const loading = document.getElementById('popup-notif-loading');
+    if (loading) loading.classList.add('hidden');
+
+    if (shouldRenderList) {
+        renderPopupNotificationItems();
+    }
+}
+
+function isDesktopNotifVisible() {
+    return Boolean(document.getElementById('navbar-notif-wrapper'));
+}
+
+function updateNavbarUnreadBadge(unreadCount) {
+    const toggleBtn = document.getElementById('nav-notif-toggle-btn');
+    if (!toggleBtn) return;
+
+    let navBadge = toggleBtn.querySelector('[data-cy="nav-unread-badge"]');
+    if (unreadCount > 0) {
+        const label = unreadCount > 99 ? '99+' : String(unreadCount);
+        if (!navBadge) {
+            navBadge = document.createElement('span');
+            navBadge.setAttribute('data-cy', 'nav-unread-badge');
+            navBadge.className = 'absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 text-[10px] font-bold leading-tight text-white bg-rose-500 rounded-full flex items-center justify-center border-2 border-white shadow-xs';
+            toggleBtn.appendChild(navBadge);
+        }
+        if (navBadge.textContent.trim() !== label) {
+            navBadge.textContent = label;
+            triggerBadgePop(navBadge);
+        }
+    } else if (navBadge) {
+        navBadge.remove();
+    }
+}
 
 // Toggle Popup Persis di Sisi Kiri Tombol Lonceng
 function toggleNavbarNotifPopup(event) {
@@ -153,8 +236,24 @@ function openNavbarNotifPopup() {
         backdrop.classList.add('opacity-100', 'pointer-events-auto');
     }
 
-    // Fetch data terbaru dari server via JSON
-    fetchPopupNotifications();
+    // Zero-spinner open: render cache seketika jika ada, lalu refresh diam-diam di background
+    if (popupCacheLoaded) {
+        applyNotifPayload({
+            unread_count: parseInt(document.getElementById('popup-count-unread')?.textContent || '0', 10) || 0,
+            total_count: parseInt(document.getElementById('popup-count-all')?.textContent || '0', 10) || popupNotificationsData.length,
+            notifications: popupNotificationsData,
+        }, true);
+        fetchPopupNotifications(true);
+    } else {
+        const cached = readNotifCache();
+        if (cached) {
+            lastNotifSignature = buildNotifSignature(cached);
+            applyNotifPayload(cached, true);
+            fetchPopupNotifications(true);
+        } else {
+            fetchPopupNotifications(false);
+        }
+    }
 }
 
 function closeNavbarNotifPopup() {
@@ -194,16 +293,23 @@ function setPopupFilter(filter) {
     renderPopupNotificationItems();
 }
 
-function fetchPopupNotifications() {
+function fetchPopupNotifications(isBackground = false) {
+    if (isFetchingNotifs) return;
+    if (isBackground && (document.hidden || !isDesktopNotifVisible())) return;
+
     const loading = document.getElementById('popup-notif-loading');
     const itemsContainer = document.getElementById('popup-notif-items');
     const emptyState = document.getElementById('popup-notif-empty');
+    const popup = document.getElementById('navbar-notif-popup');
+    const isPopupOpen = popup && popup.classList.contains('is-open');
 
-    if (popupNotificationsData.length === 0) {
+    if (!isBackground && !popupCacheLoaded) {
         if (loading) loading.classList.remove('hidden');
         if (itemsContainer) itemsContainer.innerHTML = '';
         if (emptyState) emptyState.classList.add('hidden');
     }
+
+    isFetchingNotifs = true;
 
     fetch('/notifications', {
         headers: {
@@ -211,35 +317,25 @@ function fetchPopupNotifications() {
             'X-Requested-With': 'XMLHttpRequest'
         }
     })
-    .then(res => res.json())
+    .then(res => (res.ok ? res.json() : null))
     .then(data => {
         if (loading) loading.classList.add('hidden');
-        if (data.success) {
-            popupNotificationsData = data.notifications || [];
-            
-            // Update badges counter
-            const unreadBadge = document.getElementById('popup-notif-unread-count');
-            if (unreadBadge) {
-                if (data.unread_count > 0) {
-                    unreadBadge.textContent = data.unread_count > 99 ? '99+' : data.unread_count;
-                    unreadBadge.classList.remove('hidden');
-                } else {
-                    unreadBadge.classList.add('hidden');
-                }
-            }
-
-            const countAll = document.getElementById('popup-count-all');
-            if (countAll) countAll.textContent = data.total_count;
-
-            const countUnread = document.getElementById('popup-count-unread');
-            if (countUnread) countUnread.textContent = data.unread_count;
-
-            renderPopupNotificationItems();
+        if (data && data.success) {
+            const newSig = buildNotifSignature(data);
+            const changed = newSig !== lastNotifSignature || !popupCacheLoaded;
+            lastNotifSignature = newSig;
+            writeNotifCache(data);
+            applyNotifPayload(data, changed && (!isBackground || isPopupOpen));
         }
     })
     .catch(err => {
         if (loading) loading.classList.add('hidden');
-        console.error('Gagal memuat notifikasi:', err);
+        if (!isBackground) {
+            console.error('Gagal memuat notifikasi:', err);
+        }
+    })
+    .finally(() => {
+        isFetchingNotifs = false;
     });
 }
 
@@ -467,4 +563,39 @@ document.addEventListener('click', function(e) {
         closeNavbarNotifPopup();
     }
 });
+
+// Hydrate cache awal + prefetch background setelah page load (300ms)
+(function initNotifSWR() {
+    if (window.Cypress || !isDesktopNotifVisible()) return;
+    const cached = readNotifCache();
+    if (cached) {
+        lastNotifSignature = buildNotifSignature(cached);
+        applyNotifPayload(cached, false);
+    }
+    setTimeout(function() {
+        if (!document.hidden) {
+            fetchPopupNotifications(true);
+        }
+    }, 300);
+
+    document.addEventListener('submit', function(e) {
+        const form = e.target;
+        if (form && form.action && form.action.includes('/logout') && NOTIF_CACHE_KEY) {
+            try { sessionStorage.removeItem(NOTIF_CACHE_KEY); } catch (err) {}
+        }
+    }, true);
+})();
+
+// Lightweight background polling (8s) hanya saat tab aktif
+if (!notifPollTimer && !window.Cypress) {
+    notifPollTimer = setInterval(function() {
+        fetchPopupNotifications(true);
+    }, 8000);
+
+    document.addEventListener('visibilitychange', function() {
+        if (!document.hidden && isDesktopNotifVisible()) {
+            fetchPopupNotifications(true);
+        }
+    });
+}
 </script>
