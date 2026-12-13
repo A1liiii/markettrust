@@ -50,13 +50,13 @@
                 <!-- Author Identity Card -->
                 <div class="glass-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                     <div class="flex items-center gap-3">
-                        @if ($post->author->avatar_url)
-                            <img src="{{ $post->author->avatar_url }}" alt="{{ $post->author->username }}" class="w-10 h-10 rounded-full object-cover shadow-sm">
-                        @else
-                            <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center text-sm font-bold shadow-xs">
-                                {{ strtoupper(substr($post->author->username, 0, 1)) }}
-                            </div>
-                        @endif
+                        <x-user-avatar
+                            :user="$post->author"
+                            size="w-10 h-10"
+                            text-size="text-sm"
+                            img-class="shadow-sm"
+                            fallback-class="shadow-xs"
+                        />
                         <div>
                             <div class="flex items-center gap-2">
                                 <a href="{{ route('profile.show', $post->author_id) }}" class="font-bold text-slate-900 hover:text-indigo-600 hover:underline transition text-sm">
@@ -703,10 +703,9 @@
         card.className = 'glass-card p-3 sm:p-3.5 rounded-xl flex flex-col justify-between group transition bg-slate-50/70 border-slate-200/60';
         card.id = 'comment-item-' + comment.comment_id;
 
-        const avatarInitial = comment.author_username ? comment.author_username.charAt(0).toUpperCase() : 'U';
-        const avatarHtml = comment.author_avatar
-            ? `<img src="${comment.author_avatar}" alt="${comment.author_username}" class="w-6 h-6 rounded-full object-cover">`
-            : `<div class="w-6 h-6 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center text-[10px] font-bold">${avatarInitial}</div>`;
+        const avatarHtml = window.MarketTrustAvatar
+            ? window.MarketTrustAvatar.renderHtml(comment.author_username, comment.author_avatar, { size: 'w-6 h-6', textSize: 'text-[10px]' })
+            : `<div class="w-6 h-6 rounded-full text-white flex items-center justify-center text-[10px] font-bold" style="${comment.author_avatar_style || 'background: linear-gradient(135deg, #4f46e5, #6366f1);'}">${comment.author_avatar_initial || 'U'}</div>`;
 
         const authorBadge = comment.is_post_author ? '<span class="glass-badge glass-badge-primary text-[9px] py-0 px-1 ml-1">Penulis</span>' : '';
 
@@ -754,10 +753,9 @@
         card.className = 'glass-card p-4 rounded-xl flex flex-col justify-between group';
         card.id = 'comment-item-' + comment.comment_id;
 
-        const avatarInitial = comment.author_username ? comment.author_username.charAt(0).toUpperCase() : 'U';
-        const avatarHtml = comment.author_avatar
-            ? `<img src="${comment.author_avatar}" alt="${comment.author_username}" class="w-7 h-7 rounded-full object-cover">`
-            : `<div class="w-7 h-7 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center text-xs font-bold">${avatarInitial}</div>`;
+        const avatarHtml = window.MarketTrustAvatar
+            ? window.MarketTrustAvatar.renderHtml(comment.author_username, comment.author_avatar, { size: 'w-7 h-7', textSize: 'text-xs' })
+            : `<div class="w-7 h-7 rounded-full text-white flex items-center justify-center text-xs font-bold" style="${comment.author_avatar_style || 'background: linear-gradient(135deg, #4f46e5, #6366f1);'}">${comment.author_avatar_initial || 'U'}</div>`;
 
         const authorBadge = comment.is_post_author ? '<span class="glass-badge glass-badge-primary text-[9px] py-0 px-1 ml-1">Penulis</span>' : '';
 

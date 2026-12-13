@@ -20,13 +20,15 @@
 
         <!-- Google Info Badge -->
         <div class="glass-card p-3.5 sm:p-4 rounded-xl flex items-center gap-3.5 mb-6 border border-white/80 shadow-xs">
-            @if (!empty($pending['avatar_url']))
-                <img src="{{ $pending['avatar_url'] }}" alt="Google Avatar" class="w-11 h-11 rounded-full object-cover shadow-xs ring-2 ring-white/80">
-            @else
-                <div class="w-11 h-11 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center font-bold text-sm shadow-xs">
-                    G
-                </div>
-            @endif
+            <x-user-avatar
+                :username="$pending['name'] ?? ($pending['email'] ?? 'G')"
+                :avatar-url="$pending['avatar_url'] ?? null"
+                size="w-11 h-11"
+                text-size="text-sm"
+                fallback="G"
+                img-class="shadow-xs ring-2 ring-white/80"
+                fallback-class="shadow-xs ring-2 ring-white/80"
+            />
             <div class="overflow-hidden">
                 <span class="glass-badge glass-badge-primary text-[10px] py-0.5 px-2 mb-1">Akun Google Terhubung</span>
                 <p class="text-sm font-semibold text-slate-800 truncate">{{ $pending['email'] }}</p>

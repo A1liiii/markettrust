@@ -194,13 +194,11 @@
                             <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                                 <!-- Author Identity -->
                                 <div class="flex items-center gap-2">
-                                    @if ($post->author->avatar_url)
-                                        <img src="{{ $post->author->avatar_url }}" alt="{{ $post->author->username }}" class="w-6 h-6 rounded-full object-cover">
-                                    @else
-                                        <div class="w-6 h-6 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center text-[10px] font-bold">
-                                            {{ strtoupper(substr($post->author->username, 0, 1)) }}
-                                        </div>
-                                    @endif
+                                    <x-user-avatar
+                                        :user="$post->author"
+                                        size="w-6 h-6"
+                                        text-size="text-[10px]"
+                                    />
                                     <span class="font-semibold text-slate-700 text-xs truncate max-w-[90px]">
                                         @<span>{{ $post->author->username }}</span>
                                     </span>

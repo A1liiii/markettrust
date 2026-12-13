@@ -263,9 +263,13 @@
                                 <td class="py-3.5 px-4 whitespace-nowrap">
                                     @if ($log->actor)
                                         <div class="flex items-center gap-2">
-                                            <div class="w-6 h-6 rounded-full bg-gradient-to-tr from-indigo-500 to-indigo-600 text-white flex items-center justify-center font-black text-[10px] shrink-0">
-                                                {{ strtoupper(substr($log->actor->username ?? 'A', 0, 1)) }}
-                                            </div>
+                                            <x-user-avatar
+                                                :user="$log->actor"
+                                                size="w-6 h-6"
+                                                text-size="text-[10px]"
+                                                font-weight="font-black"
+                                                fallback="A"
+                                            />
                                             <div>
                                                 <div class="font-bold text-slate-800">
                                                     {{ $log->actor->username }}

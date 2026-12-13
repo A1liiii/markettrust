@@ -57,6 +57,9 @@ class ConversationController extends Controller
                         'user_id' => $other?->user_id,
                         'username' => $other?->username,
                         'avatar_url' => $other?->avatar_url,
+                        'avatar_initial' => User::resolveAvatarInitial($other?->username, '?'),
+                        'avatar_color' => User::resolveAvatarColor($other?->username, '?')['name'],
+                        'avatar_style' => User::resolveAvatarColor($other?->username, '?')['style'],
                         'account_status' => $other?->account_status,
                     ],
                     'context_type' => $contextType,
@@ -110,6 +113,9 @@ class ConversationController extends Controller
                 'username' => $u->username,
                 'email' => $u->email,
                 'avatar_url' => $u->avatar_url,
+                'avatar_initial' => $u->avatar_initial,
+                'avatar_color' => $u->avatar_color['name'],
+                'avatar_style' => $u->avatar_style,
             ]),
         ]);
     }
@@ -314,6 +320,9 @@ class ConversationController extends Controller
                     'user_id' => $otherUser?->user_id,
                     'username' => $otherUser?->username,
                     'avatar_url' => $otherUser?->avatar_url,
+                    'avatar_initial' => User::resolveAvatarInitial($otherUser?->username, '?'),
+                    'avatar_color' => User::resolveAvatarColor($otherUser?->username, '?')['name'],
+                    'avatar_style' => User::resolveAvatarColor($otherUser?->username, '?')['style'],
                     'account_status' => $otherUser?->account_status,
                 ],
                 'context' => [

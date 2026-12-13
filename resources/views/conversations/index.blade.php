@@ -62,13 +62,15 @@
                     <div class="flex items-start gap-3 sm:gap-4 min-w-0 w-full">
                         <!-- User Avatar -->
                         <div class="shrink-0">
-                            @if($otherUser && $otherUser->avatar_url)
-                                <img src="{{ $otherUser->avatar_url }}" alt="{{ $otherUser->username }}" class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl object-cover border border-white/80 shadow-xs">
-                            @else
-                                <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-violet-600 text-white flex items-center justify-center font-bold text-sm sm:text-base shadow-md shadow-indigo-500/20">
-                                    {{ $otherUser ? strtoupper(substr($otherUser->username, 0, 1)) : '?' }}
-                                </div>
-                            @endif
+                            <x-user-avatar
+                                :user="$otherUser"
+                                size="w-10 h-10 sm:w-12 sm:h-12"
+                                shape="rounded-2xl"
+                                text-size="text-sm sm:text-base"
+                                fallback="?"
+                                img-class="border border-white/80 shadow-xs"
+                                fallback-class="shadow-md shadow-slate-900/15 border border-white/80"
+                            />
                         </div>
 
                         <!-- Conversation Details -->

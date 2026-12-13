@@ -10,13 +10,11 @@
     <!-- Comment Header -->
     <div class="flex items-start justify-between gap-3 mb-2">
         <div class="flex items-center gap-2.5">
-            @if ($comment->author && $comment->author->avatar_url)
-                <img src="{{ $comment->author->avatar_url }}" alt="{{ $comment->author->username }}" class="w-6 h-6 sm:w-7 sm:h-7 rounded-full object-cover">
-            @else
-                <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center text-[10px] sm:text-xs font-bold">
-                    {{ strtoupper(substr($comment->author->username ?? 'U', 0, 1)) }}
-                </div>
-            @endif
+            <x-user-avatar
+                :user="$comment->author"
+                size="w-6 h-6 sm:w-7 sm:h-7"
+                text-size="text-[10px] sm:text-xs"
+            />
             <div>
                 <span class="font-bold text-slate-800 text-xs">@<span>{{ $comment->author->username ?? 'User' }}</span></span>
                 @if ($comment->author_id === $post->author_id)

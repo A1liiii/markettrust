@@ -14,13 +14,14 @@
         <div class="flex flex-col sm:flex-row items-center sm:items-start gap-6 pb-8 border-b border-white/60 relative z-10">
             <!-- Avatar Display -->
             <div class="relative shrink-0">
-                @if ($user->avatar_url)
-                    <img src="{{ $user->avatar_url }}" alt="{{ $user->username }}" class="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl object-cover ring-4 ring-white/80 shadow-lg shadow-indigo-500/10 hover:scale-105 transition-transform duration-200">
-                @else
-                    <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center text-3xl font-bold shadow-lg shadow-indigo-500/20 ring-4 ring-white/80">
-                        {{ strtoupper(substr($user->username, 0, 1)) }}
-                    </div>
-                @endif
+                <x-user-avatar
+                    :user="$user"
+                    size="w-24 h-24 sm:w-28 sm:h-28"
+                    shape="rounded-3xl"
+                    text-size="text-3xl"
+                    img-class="ring-4 ring-white/80 shadow-lg shadow-indigo-500/10 hover:scale-105 transition-transform duration-200"
+                    fallback-class="shadow-lg shadow-slate-900/15 ring-4 ring-white/80"
+                />
                 <span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full border-2 border-white {{ $user->account_status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-rose-500' }}" title="Status Akun: {{ $user->account_status }}"></span>
             </div>
 
