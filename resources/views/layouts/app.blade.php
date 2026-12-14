@@ -22,20 +22,20 @@
     <!-- Glass Navbar -->
     <header class="glass-nav sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex justify-between h-16 items-center">
+            <div class="flex items-center justify-between h-16 gap-3 sm:gap-4">
                 <!-- Brand Logo -->
-                <div class="flex items-center gap-3">
-                    <a href="{{ route('home') }}" class="flex items-center gap-2.5 group">
-                        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center font-bold shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform duration-200">
-                            <svg class="w-6 h-6 drop-shadow-sm" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div class="flex items-center min-w-0 shrink-0">
+                    <a href="{{ route('home') }}" class="flex items-center gap-2 sm:gap-2.5 group">
+                        <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center font-bold shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform duration-200 shrink-0">
+                            <svg class="w-5 h-5 sm:w-6 sm:h-6 drop-shadow-sm" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 2.8a11.95 11.95 0 01-8.62 3.04A12.02 12.02 0 003 9c0 6.2 4.1 11.4 9 12.8 4.9-1.4 9-6.6 9-12.8 0-1.04-.13-2.05-.38-3.02A11.95 11.95 0 0112 2.8z"/>
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 7.5v8.5M13.5 9.25h-2.5a1.5 1.5 0 000 3h2a1.5 1.5 0 010 3h-2.5"/>
                             </svg>
                         </div>
                         <div class="flex items-center gap-2">
-                            <span class="text-xl font-bold tracking-tight text-slate-900">Market<span class="text-indigo-600">Trust</span></span>
+                            <span class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap">Market<span class="text-indigo-600">Trust</span></span>
                             @if (auth()->check() && auth()->user()->isAdmin())
-                                <span class="hidden sm:inline-block glass-badge glass-badge-primary">Panel Admin</span>
+                                <span class="hidden sm:inline-flex glass-badge glass-badge-primary">Panel Admin</span>
                             @endif
                         </div>
                     </a>
@@ -68,12 +68,12 @@
                 </nav>
 
                 <!-- Auth Buttons & Mobile Toggle -->
-                <div class="flex items-center gap-2 sm:gap-3">
+                <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
                     @auth
                         @php
                             $navbarUnreadNotifs = auth()->user()->notifications()->whereNull('read_at')->count();
                         @endphp
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-2 sm:gap-2.5">
                             <!-- Notification Bell Icon (Desktop, Tablet & Mobile) -->
                             <div class="relative" id="navbar-notif-wrapper">
                                 <a href="{{ route('notifications.index') }}"
@@ -120,16 +120,16 @@
                             </form>
                         </div>
                     @else
-                        <a href="{{ route('login') }}" class="glass-btn-secondary text-xs sm:text-sm py-1.5 sm:py-2 px-3 sm:px-4" data-cy="nav-login">
+                        <a href="{{ route('login') }}" class="glass-btn-secondary text-xs sm:text-sm py-1.5 sm:py-2 px-3.5 sm:px-4 whitespace-nowrap" data-cy="nav-login">
                             Masuk
                         </a>
-                        <a href="{{ route('register') }}" class="glass-btn-primary text-xs sm:text-sm py-1.5 sm:py-2 px-3 sm:px-4" data-cy="nav-register">
+                        <a href="{{ route('register') }}" class="glass-btn-primary hidden md:inline-flex text-xs sm:text-sm py-1.5 sm:py-2 px-4 whitespace-nowrap" data-cy="nav-register">
                             Daftar
                         </a>
                     @endauth
 
                     <!-- Mobile Hamburger Toggle -->
-                    <button id="mobile-menu-toggle" type="button" class="md:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-white/60 transition duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] border border-transparent hover:border-white/60 active:scale-95" aria-label="Toggle navigation" aria-controls="mobile-menu" aria-expanded="false">
+                    <button id="mobile-menu-toggle" type="button" class="md:hidden inline-flex items-center justify-center p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-white/60 transition duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] border border-transparent hover:border-white/60 active:scale-95 shrink-0" aria-label="Toggle navigation" aria-controls="mobile-menu" aria-expanded="false">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
                         </svg>
