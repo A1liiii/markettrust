@@ -136,7 +136,7 @@
                 </button>
 
                 <!-- Avatar & Opponent Info -->
-                <div id="global-dm-thread-avatar" class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+                <div id="global-dm-thread-avatar" class="w-8 h-8 rounded-full bg-slate-400 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs overflow-hidden">
                     ?
                 </div>
                 <div class="min-w-0">
@@ -944,7 +944,15 @@ document.addEventListener('DOMContentLoaded', function() {
             item.className = 'dm-bubble-pop-card p-2.5 flex items-center justify-between gap-2.5';
             item.setAttribute('data-conv-id', conv.conversation_id);
 
-            const avatarLetter = (conv.other_user?.username || '?').substring(0, 1).toUpperCase();
+            const otherUsername = conv.other_user?.username || '';
+            const avatarHtml = window.MarketTrustAvatar
+                ? window.MarketTrustAvatar.renderHtml(otherUsername, conv.other_user?.avatar_url, {
+                    size: 'w-9 h-9',
+                    textSize: 'text-xs',
+                    extraClass: 'shadow-xs mt-0.5',
+                    fallback: '?',
+                })
+                : `<div class="w-9 h-9 rounded-full text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs mt-0.5" style="${conv.other_user?.avatar_style || 'background: linear-gradient(135deg, #4f46e5, #6366f1);'}">${conv.other_user?.avatar_initial || '?'}</div>`;
             const unreadPill = conv.unread_count > 0
                 ? `<span class="bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-[9px] font-bold px-2 py-0.2 rounded-full shrink-0 shadow-xs">${conv.unread_count}</span>`
                 : '';
@@ -956,9 +964,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             item.innerHTML = `
                 <div class="flex items-start gap-2.5 min-w-0 flex-1">
-                    <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs mt-0.5">
-                        ${avatarLetter}
-                    </div>
+                    ${avatarHtml}
                     <div class="min-w-0 flex-1">
                         <div class="flex items-baseline justify-between gap-1.5 min-w-0 w-full mb-0.5">
                             <span class="font-bold text-xs text-slate-900 truncate flex-1">@${conv.other_user?.username || 'Pengguna'}</span>
@@ -1045,7 +1051,14 @@ document.addEventListener('DOMContentLoaded', function() {
         // Set Opponent Info
         const otherName = data.other_user?.username || 'Pengguna';
         threadUsername.innerHTML = `@<span>${otherName}</span>`;
-        threadAvatar.textContent = otherName.substring(0, 1).toUpperCase();
+        if (window.MarketTrustAvatar) {
+            window.MarketTrustAvatar.applyToElement(threadAvatar, data.other_user?.username || '', data.other_user?.avatar_url || null, { fallback: '?' });
+        } else {
+            threadAvatar.textContent = otherName.substring(0, 1).toUpperCase();
+            if (data.other_user?.avatar_style) {
+                threadAvatar.setAttribute('style', data.other_user.avatar_style);
+            }
+        }
         sendUrl = data.send_url;
         syncUrl = data.sync_url;
 
@@ -1180,9 +1193,17 @@ document.addEventListener('DOMContentLoaded', function() {
         if (initialMeta?.other_user?.username) {
             const name = initialMeta.other_user.username;
             threadUsername.innerHTML = `@<span>${name}</span>`;
-            threadAvatar.textContent = name.substring(0, 1).toUpperCase();
+            if (window.MarketTrustAvatar) {
+                window.MarketTrustAvatar.applyToElement(threadAvatar, name, initialMeta.other_user?.avatar_url || null, { fallback: '?' });
+            } else {
+                threadAvatar.textContent = name.substring(0, 1).toUpperCase();
+                if (initialMeta.other_user?.avatar_style) {
+                    threadAvatar.setAttribute('style', initialMeta.other_user.avatar_style);
+                }
+            }
         } else if (!cached) {
             threadUsername.innerHTML = '@<span>Memuat...</span>';
+            threadAvatar.style.background = '';
             threadAvatar.textContent = '...';
         }
 

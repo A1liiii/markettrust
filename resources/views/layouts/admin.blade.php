@@ -217,13 +217,13 @@
                 <div class="rounded-2xl p-2.5 bg-white/80 border border-white/90 shadow-2xs space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <a href="{{ route('profile.show') }}" class="flex items-center gap-2.5 min-w-0 flex-1 group" title="Lihat Profil Saya">
-                            @if (auth()->user()->avatar_url)
-                                <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->username }}" class="w-9 h-9 rounded-full object-cover shrink-0 ring-1 ring-slate-200">
-                            @else
-                                <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center text-xs font-bold shadow-xs shrink-0">
-                                    {{ strtoupper(substr(auth()->user()->username, 0, 1)) }}
-                                </div>
-                            @endif
+                            <x-user-avatar
+                                :user="auth()->user()"
+                                size="w-9 h-9"
+                                text-size="text-xs"
+                                img-class="ring-1 ring-slate-200"
+                                fallback-class="shadow-xs"
+                            />
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center gap-1.5">
                                     <span class="block text-xs font-bold text-slate-900 truncate group-hover:text-indigo-600 transition">

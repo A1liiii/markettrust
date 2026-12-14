@@ -284,7 +284,7 @@
                     <!-- Selected User Preview Badge -->
                     <div id="tx-selected-user-card" class="hidden mb-2 p-2.5 rounded-xl bg-indigo-50/80 border border-indigo-200/80 items-center justify-between">
                         <div class="flex items-center gap-2.5 min-w-0">
-                            <div class="w-7 h-7 rounded-full bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0" id="tx-selected-avatar">
+                            <div class="w-7 h-7 rounded-full bg-slate-400 text-white font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden" id="tx-selected-avatar">
                                 U
                             </div>
                             <div class="min-w-0">
@@ -609,31 +609,40 @@ document.addEventListener('DOMContentLoaded', function () {
                         if (users.length === 0) {
                             userSearchDropdown.innerHTML = '<div class="p-3 text-slate-500 text-center">Pengguna tidak ditemukan.</div>';
                         } else {
-                            userSearchDropdown.innerHTML = users.map(u => `
+                            userSearchDropdown.innerHTML = users.map(u => {
+                                const userAvatarHtml = window.MarketTrustAvatar
+                                    ? window.MarketTrustAvatar.renderHtml(u.username, u.avatar_url, { size: 'w-7 h-7', textSize: 'text-xs' })
+                                    : `<div class="w-7 h-7 rounded-full text-white font-bold text-xs flex items-center justify-center shrink-0" style="${u.avatar_style || 'background: linear-gradient(135deg, #4f46e5, #6366f1);'}">${u.avatar_initial || u.username.substring(0, 1).toUpperCase()}</div>`;
+                                return `
                                 <button type="button" class="w-full text-left p-2.5 hover:bg-indigo-50 transition flex items-center gap-2.5 cursor-pointer user-search-item"
                                         data-user-id="${u.user_id}"
                                         data-username="${u.username}"
-                                        data-email="${u.email}">
-                                    <div class="w-7 h-7 rounded-full bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                                        ${u.username.substring(0, 1).toUpperCase()}
-                                    </div>
+                                        data-email="${u.email}"
+                                        data-avatar-url="${u.avatar_url || ''}">
+                                    ${userAvatarHtml}
                                     <div class="min-w-0 flex-1">
                                         <div class="font-bold text-slate-900 truncate">@${u.username}</div>
                                         <div class="text-[10px] text-slate-500 truncate">${u.email}</div>
                                     </div>
                                 </button>
-                            `).join('');
+                            `;
+                            }).join('');
 
                             userSearchDropdown.querySelectorAll('.user-search-item').forEach(item => {
                                 item.addEventListener('click', function () {
                                     const uid = this.getAttribute('data-user-id');
                                     const uname = this.getAttribute('data-username');
                                     const umail = this.getAttribute('data-email');
+                                    const uavatar = this.getAttribute('data-avatar-url');
 
                                     targetUserIdInput.value = uid;
                                     selectedUsername.textContent = '@' + uname;
                                     selectedEmail.textContent = umail;
-                                    selectedAvatar.textContent = uname.substring(0, 1).toUpperCase();
+                                    if (window.MarketTrustAvatar) {
+                                        window.MarketTrustAvatar.applyToElement(selectedAvatar, uname, uavatar || null);
+                                    } else {
+                                        selectedAvatar.textContent = uname.substring(0, 1).toUpperCase();
+                                    }
 
                                     selectedUserCard.classList.remove('hidden');
                                     selectedUserCard.classList.add('flex');

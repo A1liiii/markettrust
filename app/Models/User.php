@@ -86,6 +86,72 @@ class User extends Authenticatable
     }
 
     /**
+     * Palet 13 warna gradien kontras tinggi untuk avatar default berbasis inisial (A-Z terbagi merata 2 huruf per warna).
+     *
+     * @var list<array{name: string, from: string, to: string}>
+     */
+    public const AVATAR_PALETTE = [
+        ['name' => 'indigo', 'from' => '#4f46e5', 'to' => '#6366f1'],
+        ['name' => 'rose', 'from' => '#e11d48', 'to' => '#f43f5e'],
+        ['name' => 'emerald', 'from' => '#047857', 'to' => '#10b981'],
+        ['name' => 'orange', 'from' => '#c2410c', 'to' => '#ea580c'],
+        ['name' => 'sky', 'from' => '#0369a1', 'to' => '#0ea5e9'],
+        ['name' => 'violet', 'from' => '#6d28d9', 'to' => '#8b5cf6'],
+        ['name' => 'teal', 'from' => '#0f766e', 'to' => '#14b8a6'],
+        ['name' => 'fuchsia', 'from' => '#a21caf', 'to' => '#d946ef'],
+        ['name' => 'blue', 'from' => '#1d4ed8', 'to' => '#3b82f6'],
+        ['name' => 'red', 'from' => '#b91c1c', 'to' => '#ef4444'],
+        ['name' => 'cyan', 'from' => '#0e7490', 'to' => '#06b6d4'],
+        ['name' => 'pink', 'from' => '#be185d', 'to' => '#ec4899'],
+        ['name' => 'amber', 'from' => '#b45309', 'to' => '#d97706'],
+    ];
+
+    /**
+     * Ambil inisial satu huruf kapital dari username.
+     */
+    public static function resolveAvatarInitial(?string $username, string $fallback = 'U'): string
+    {
+        $cleaned = ltrim(trim((string) $username), '@');
+
+        if ($cleaned === '') {
+            $fallbackCleaned = trim($fallback);
+
+            return mb_strtoupper(mb_substr($fallbackCleaned !== '' ? $fallbackCleaned : 'U', 0, 1, 'UTF-8'), 'UTF-8');
+        }
+
+        return mb_strtoupper(mb_substr($cleaned, 0, 1, 'UTF-8'), 'UTF-8');
+    }
+
+    /**
+     * Tentukan palet warna avatar secara deterministik berdasarkan inisial username.
+     *
+     * @return array{name: string, from: string, to: string, style: string}
+     */
+    public static function resolveAvatarColor(?string $username, string $fallback = 'U'): array
+    {
+        $initial = self::resolveAvatarInitial($username, $fallback);
+        $count = count(self::AVATAR_PALETTE);
+        $code = ord($initial);
+
+        if ($code >= 65 && $code <= 90) {
+            $index = ($code - 65) % $count;
+        } elseif ($code >= 48 && $code <= 57) {
+            $index = (($code - 48) + 26) % $count;
+        } else {
+            $index = $code % $count;
+        }
+
+        $palette = self::AVATAR_PALETTE[$index];
+
+        return [
+            'name' => $palette['name'],
+            'from' => $palette['from'],
+            'to' => $palette['to'],
+            'style' => "background: linear-gradient(135deg, {$palette['from']}, {$palette['to']});",
+        ];
+    }
+
+    /**
      * Accessor untuk avatar_url agar selalu mengembalikan URL yang valid (Google URL atau asset lokal).
      */
     public function getAvatarUrlAttribute(?string $value): ?string
@@ -99,6 +165,32 @@ class User extends Authenticatable
         }
 
         return asset(ltrim($value, '/'));
+    }
+
+    /**
+     * Inisial huruf pertama username untuk avatar default.
+     */
+    public function getAvatarInitialAttribute(): string
+    {
+        return self::resolveAvatarInitial($this->username);
+    }
+
+    /**
+     * Palet warna deterministik berdasarkan inisial username.
+     *
+     * @return array{name: string, from: string, to: string, style: string}
+     */
+    public function getAvatarColorAttribute(): array
+    {
+        return self::resolveAvatarColor($this->username);
+    }
+
+    /**
+     * Gaya CSS linear-gradient latar avatar default berdasarkan inisial username.
+     */
+    public function getAvatarStyleAttribute(): string
+    {
+        return $this->avatar_color['style'];
     }
 
     /**

@@ -99,13 +99,13 @@
                             </div>
 
                             <a href="{{ route('profile.show') }}" class="hidden sm:flex items-center gap-2 glass-card px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full border border-white/80 hover:bg-white/90 hover:scale-[1.02] transition" title="Lihat Profil Saya" data-cy="nav-user-profile">
-                                @if (auth()->user()->avatar_url)
-                                    <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->username }}" class="w-6 h-6 sm:w-7 sm:h-7 rounded-full object-cover">
-                                @else
-                                    <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center text-xs font-semibold shadow-xs">
-                                        {{ strtoupper(substr(auth()->user()->username, 0, 1)) }}
-                                    </div>
-                                @endif
+                                <x-user-avatar
+                                    :user="auth()->user()"
+                                    size="w-6 h-6 sm:w-7 sm:h-7"
+                                    text-size="text-xs"
+                                    font-weight="font-semibold"
+                                    fallback-class="shadow-xs"
+                                />
                                 <span class="text-xs sm:text-sm font-semibold text-slate-800 max-w-[100px] sm:max-w-[140px] truncate">@<span>{{ auth()->user()->username }}</span></span>
                                 <span class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded-full {{ auth()->user()->account_status === 'ACTIVE' ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/20' : 'bg-rose-500/15 text-rose-700 border border-rose-500/20' }}">
                                     {{ auth()->user()->account_status }}
@@ -241,12 +241,14 @@
 
     <!-- Glass Footer -->
     @unless (View::hasSection('hide_footer'))
-    <footer class="mt-auto border-t border-white/60 bg-white/50 backdrop-blur-md py-8 text-slate-600 text-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-4">
-            <div class="flex items-center gap-2 font-medium">
-                <span class="font-bold text-slate-900">Market<span class="text-indigo-600">Trust</span></span> &copy; 2026. Platform Marketplace & Rekber Digital Terpercaya.
-            </div>
-            <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-4 text-xs text-slate-500">
+    <footer class="mt-auto border-t border-white/60 bg-white/50 backdrop-blur-md py-6 sm:py-7 text-slate-600">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row justify-between items-center gap-3.5 lg:gap-6">
+            <p class="text-center lg:text-left text-xs sm:text-sm font-medium leading-relaxed text-slate-600">
+                <span class="font-bold text-slate-900">Market<span class="text-indigo-600">Trust</span></span>
+                <span class="whitespace-nowrap">&copy; 2026.</span>
+                <span>Platform Marketplace & Rekber Digital Terpercaya.</span>
+            </p>
+            <div class="flex flex-wrap items-center justify-center lg:justify-end gap-2 sm:gap-2.5 text-xs text-slate-500 shrink-0">
                 <span class="glass-badge glass-badge-neutral">Transaksi Item Aman</span>
                 <span class="glass-badge glass-badge-neutral">Rekber Otomatis</span>
                 <span class="glass-badge glass-badge-neutral">Komplain</span>

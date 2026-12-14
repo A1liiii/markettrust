@@ -28,13 +28,14 @@
 
                 <div class="flex flex-col sm:flex-row items-center gap-5">
                     <div class="shrink-0">
-                        @if ($user->avatar_url)
-                            <img src="{{ $user->avatar_url }}" alt="{{ $user->username }}" class="w-20 h-20 rounded-2xl object-cover ring-2 ring-white/80 shadow-md">
-                        @else
-                            <div class="w-20 h-20 rounded-2xl bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center text-2xl font-bold shadow-md">
-                                {{ strtoupper(substr($user->username, 0, 1)) }}
-                            </div>
-                        @endif
+                        <x-user-avatar
+                            :user="$user"
+                            size="w-20 h-20"
+                            shape="rounded-2xl"
+                            text-size="text-2xl"
+                            img-class="ring-2 ring-white/80 shadow-md"
+                            fallback-class="ring-2 ring-white/80 shadow-md"
+                        />
                     </div>
                     <div class="flex-1 w-full">
                         <label for="avatar" class="glass-label">Pilih File Avatar Baru</label>

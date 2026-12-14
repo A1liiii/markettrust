@@ -17,13 +17,14 @@
 
             <!-- Other User Avatar & Info -->
             <div class="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-                @if($otherUser && $otherUser->avatar_url)
-                    <img src="{{ $otherUser->avatar_url }}" alt="{{ $otherUser->username }}" class="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border border-white/80 shadow-xs shrink-0">
-                @else
-                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center font-bold text-xs sm:text-sm shadow-xs shrink-0">
-                        {{ $otherUser ? strtoupper(substr($otherUser->username, 0, 1)) : '?' }}
-                    </div>
-                @endif
+                <x-user-avatar
+                    :user="$otherUser"
+                    size="w-9 h-9 sm:w-10 sm:h-10"
+                    text-size="text-xs sm:text-sm"
+                    fallback="?"
+                    img-class="border border-white/80 shadow-xs"
+                    fallback-class="border border-white/80 shadow-xs"
+                />
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
                         <h2 class="text-xs sm:text-base font-bold text-slate-900 leading-tight truncate">

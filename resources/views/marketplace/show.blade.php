@@ -179,7 +179,7 @@
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
                                         </svg>
-                                        <span>Beli Sekarang (Rekber)</span>
+                                        <span>Beli Sekarang</span>
                                     </a>
 
                                     <a
@@ -224,13 +224,13 @@
                     </span>
 
                     <div class="flex items-center gap-3">
-                        @if ($listing->seller?->avatar_url)
-                            <img src="{{ $listing->seller->avatar_url }}" alt="{{ $listing->seller->username }}" class="w-12 h-12 rounded-full object-cover ring-2 ring-white/80 shadow-xs">
-                        @else
-                            <div class="w-12 h-12 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center font-bold text-base shadow-xs">
-                                {{ strtoupper(substr($listing->seller?->username ?? 'U', 0, 1)) }}
-                            </div>
-                        @endif
+                        <x-user-avatar
+                            :user="$listing->seller"
+                            size="w-12 h-12"
+                            text-size="text-base"
+                            img-class="ring-2 ring-white/80 shadow-xs"
+                            fallback-class="ring-2 ring-white/80 shadow-xs"
+                        />
                         <div class="flex-1 min-w-0">
                             <h3 class="font-bold text-slate-900 text-sm truncate">
                                 <a href="{{ route('profile.show', $listing->seller_id) }}" class="hover:text-indigo-600 transition" data-cy="link-seller-profile">

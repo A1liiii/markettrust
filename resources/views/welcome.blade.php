@@ -27,13 +27,13 @@
             <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
                 @auth
                     <a href="{{ route('profile.show') }}" class="glass-card glass-card-interactive p-4 sm:p-5 w-full sm:w-auto text-left flex items-center gap-4 border border-white/80 shadow-md hover:scale-[1.01] transition" title="Buka profil saya">
-                        @if (auth()->user()->avatar_url)
-                            <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->username }}" class="w-12 h-12 rounded-full object-cover shadow-sm ring-2 ring-white/80 shrink-0">
-                        @else
-                            <div class="w-12 h-12 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center text-lg font-bold shadow-md shadow-indigo-500/20 shrink-0">
-                                {{ strtoupper(substr(auth()->user()->username, 0, 1)) }}
-                            </div>
-                        @endif
+                        <x-user-avatar
+                            :user="auth()->user()"
+                            size="w-12 h-12"
+                            text-size="text-lg"
+                            img-class="shadow-sm ring-2 ring-white/80"
+                            fallback-class="shadow-md shadow-slate-900/15 ring-2 ring-white/80"
+                        />
                         <div class="flex-1 min-w-[140px]">
                             <h3 class="font-bold text-slate-900 text-base leading-tight">@<span>{{ auth()->user()->username }}</span></h3>
                             <p class="text-xs text-slate-500 mt-1 truncate">
