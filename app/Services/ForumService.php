@@ -25,7 +25,15 @@ class ForumService
     {
         $selectedCategory = ($category && in_array($category, ['GENERAL', 'WTB', 'WTS'], true)) ? $category : 'GENERAL';
 
-        $query = ForumPost::with(['author', 'variant.product'])
+        $relations = ['author', 'variant.product'];
+        $currentUserId = auth()->id();
+        if ($currentUserId !== null) {
+            $relations['likes'] = static function ($lq) use ($currentUserId): void {
+                $lq->where('user_id', $currentUserId);
+            };
+        }
+
+        $query = ForumPost::with($relations)
             ->withCount(['comments', 'likes'])
             ->where('status', 'ACTIVE')
             ->where('category_code', $selectedCategory);
