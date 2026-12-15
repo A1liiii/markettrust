@@ -27,9 +27,9 @@
             </div>
 
             <!-- CTA Seller -->
-            <div class="shrink-0">
-                <a href="{{ route('seller.listings.create') }}" class="glass-btn-primary py-2 px-3.5 text-xs sm:text-sm font-semibold flex items-center justify-center shadow-sm" data-cy="btn-ingin-berjualan" id="marketplace-cta-jual">
-                    <span>Ingin Berjualan?</span>
+            <div class="shrink-0 w-full sm:w-auto">
+                <a href="{{ route('seller.listings.create') }}" class="glass-btn-primary w-full sm:w-auto py-2.5 sm:py-2 px-4 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 shadow-sm" data-cy="btn-buat-listing" id="marketplace-cta-jual">
+                    <span>+ Buat Listing</span>
                 </a>
             </div>
         </div>
@@ -144,7 +144,7 @@
                         <!-- Dropdown Panel Multi-Level (Kategori -> Produk Master -> Varian ke Kanan) -->
                         <div
                             id="dropdown-produk-panel"
-                            class="hidden absolute top-full left-0 mt-2 w-full sm:w-[680px] max-w-[95vw] rounded-2xl bg-white/95 backdrop-blur-xl border border-slate-200/90 shadow-2xl p-3 z-50 text-xs transition-all duration-200"
+                            class="hidden absolute top-full left-0 mt-2 w-full md:w-[680px] max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-y-auto md:max-h-none md:overflow-visible rounded-2xl bg-white/95 backdrop-blur-xl border border-slate-200/90 shadow-2xl p-3 z-50 text-xs transition-all duration-200"
                             data-cy="dropdown-produk-panel"
                         >
                             <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 px-2">
@@ -152,16 +152,16 @@
                                 <button type="button" onclick="closeProductDropdown()" class="text-slate-400 hover:text-slate-600 text-xs">&times; Tutup</button>
                             </div>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 h-72 sm:h-80">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-2 md:h-80">
                                 <!-- Kolom 1: Kategori Produk -->
-                                <div class="overflow-y-auto pr-1 border-r border-slate-100 space-y-1">
-                                    <div class="text-[10px] uppercase font-bold text-slate-400 px-2 py-1 sticky top-0 bg-white/90">
+                                <div class="max-h-48 md:max-h-none md:h-full overflow-y-auto pb-3 md:pb-0 md:pr-1 border-b md:border-b-0 md:border-r border-slate-100 space-y-1">
+                                    <div class="text-[10px] uppercase font-bold text-slate-400 px-2 py-1 sticky top-0 bg-white/95">
                                         1. Kategori
                                     </div>
                                     <button
                                         type="button"
                                         onclick="selectCategoryFilter('', 'Semua Kategori')"
-                                        class="w-full text-left px-2.5 py-2 rounded-lg transition font-medium hover:bg-indigo-50 hover:text-indigo-700 flex items-center justify-between {{ !request('category_id') && !request('product_id') && !request('variant_id') ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-700' }}"
+                                        class="w-full text-left px-3 py-2.5 md:px-2.5 md:py-2 rounded-lg transition font-medium hover:bg-indigo-50 hover:text-indigo-700 flex items-center justify-between {{ !request('category_id') && !request('product_id') && !request('variant_id') ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-700' }}"
                                     >
                                         <span>Semua Kategori</span>
                                     </button>
@@ -170,7 +170,7 @@
                                             type="button"
                                             onmouseenter="showCategoryProducts({{ $cat->category_id }})"
                                             onclick="showCategoryProducts({{ $cat->category_id }})"
-                                            class="cat-item-btn w-full text-left px-2.5 py-2 rounded-lg transition font-medium hover:bg-indigo-50 hover:text-indigo-700 flex items-center justify-between text-slate-700 group"
+                                            class="cat-item-btn w-full text-left px-3 py-2.5 md:px-2.5 md:py-2 rounded-lg transition font-medium hover:bg-indigo-50 hover:text-indigo-700 flex items-center justify-between text-slate-700 group"
                                             data-cat-id="{{ $cat->category_id }}"
                                             data-cat-name="{{ $cat->category_name }}"
                                             data-cy="filter-cat-{{ $cat->category_id }}"
@@ -184,8 +184,8 @@
                                 </div>
 
                                 <!-- Kolom 2: Produk Master (Muncul di kanan saat kategori dipilih) -->
-                                <div class="overflow-y-auto px-1 border-r border-slate-100 space-y-1" id="container-products-col">
-                                    <div class="text-[10px] uppercase font-bold text-slate-400 px-2 py-1 sticky top-0 bg-white/90">
+                                <div class="max-h-48 md:max-h-none md:h-full overflow-y-auto pb-3 md:pb-0 md:px-1 border-b md:border-b-0 md:border-r border-slate-100 space-y-1" id="container-products-col">
+                                    <div class="text-[10px] uppercase font-bold text-slate-400 px-2 py-1 sticky top-0 bg-white/95">
                                         2. Produk Master
                                     </div>
                                     <div id="products-list-placeholder" class="text-[11px] text-slate-400 p-3 italic">
@@ -196,7 +196,7 @@
                                             <button
                                                 type="button"
                                                 onclick="selectCategoryFilter({{ $cat->category_id }}, '{{ $cat->category_name }}')"
-                                                class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] text-indigo-600 hover:bg-indigo-50 font-semibold mb-1"
+                                                class="w-full text-left px-3 py-2 md:px-2.5 md:py-1.5 rounded-lg text-[11px] text-indigo-600 hover:bg-indigo-50 font-semibold mb-1"
                                             >
                                                 &bull; Semua di {{ $cat->category_name }}
                                             </button>
@@ -205,7 +205,7 @@
                                                     type="button"
                                                     onmouseenter="showProductVariants({{ $prod->product_id }})"
                                                     onclick="showProductVariants({{ $prod->product_id }})"
-                                                    class="prod-item-btn w-full text-left px-2.5 py-2 rounded-lg transition font-medium hover:bg-indigo-50 hover:text-indigo-700 flex items-center justify-between text-slate-700 group"
+                                                    class="prod-item-btn w-full text-left px-3 py-2.5 md:px-2.5 md:py-2 rounded-lg transition font-medium hover:bg-indigo-50 hover:text-indigo-700 flex items-center justify-between text-slate-700 group"
                                                     data-prod-id="{{ $prod->product_id }}"
                                                     data-prod-name="{{ $prod->product_name }}"
                                                     data-cy="filter-prod-{{ $prod->product_id }}"
@@ -223,8 +223,8 @@
                                 </div>
 
                                 <!-- Kolom 3: Varian Item (Muncul di kanan saat produk dipilih) -->
-                                <div class="overflow-y-auto pl-1 space-y-1" id="container-variants-col">
-                                    <div class="text-[10px] uppercase font-bold text-slate-400 px-2 py-1 sticky top-0 bg-white/90">
+                                <div class="max-h-48 md:max-h-none md:h-full overflow-y-auto md:pl-1 space-y-1" id="container-variants-col">
+                                    <div class="text-[10px] uppercase font-bold text-slate-400 px-2 py-1 sticky top-0 bg-white/95">
                                         3. Varian Item
                                     </div>
                                     <div id="variants-list-placeholder" class="text-[11px] text-slate-400 p-3 italic">
@@ -236,7 +236,7 @@
                                                 <button
                                                     type="button"
                                                     onclick="selectProductFilter({{ $cat->category_id }}, {{ $prod->product_id }}, '{{ $prod->product_name }}')"
-                                                    class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] text-indigo-600 hover:bg-indigo-50 font-semibold mb-1"
+                                                    class="w-full text-left px-3 py-2 md:px-2.5 md:py-1.5 rounded-lg text-[11px] text-indigo-600 hover:bg-indigo-50 font-semibold mb-1"
                                                 >
                                                     &bull; Semua di {{ $prod->product_name }}
                                                 </button>
@@ -244,7 +244,7 @@
                                                     <button
                                                         type="button"
                                                         onclick="selectVariantFilter({{ $cat->category_id }}, {{ $prod->product_id }}, {{ $var->variant_id }}, '{{ $prod->product_name }} › {{ $var->variant_name }}')"
-                                                        class="var-item-btn w-full text-left px-2.5 py-2 rounded-lg transition font-medium hover:bg-indigo-600 hover:text-white text-slate-700 flex items-center justify-between"
+                                                        class="var-item-btn w-full text-left px-3 py-2.5 md:px-2.5 md:py-2 rounded-lg transition font-medium hover:bg-indigo-600 hover:text-white text-slate-700 flex items-center justify-between"
                                                         data-var-id="{{ $var->variant_id }}"
                                                         data-var-name="{{ $var->variant_name }}"
                                                         data-cy="filter-var-{{ $var->variant_id }}"

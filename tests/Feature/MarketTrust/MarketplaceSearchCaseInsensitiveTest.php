@@ -176,4 +176,22 @@ class MarketplaceSearchCaseInsensitiveTest extends TestCase
             $this->assertContains($listing->listing_id, $listings->pluck('listing_id')->all());
         }
     }
+
+    /**
+     * MTG-02 & MTG-04:
+     * - Halaman Marketplace menampilkan tombol '+ Buat Listing' (tidak lagi 'Ingin Berjualan?') yang mudah diakses di mobile & desktop.
+     * - Panel dropdown filter kategori menggunakan struktur responsif grid-cols-1 md:grid-cols-3 tanpa overflow di mobile.
+     */
+    public function test_marketplace_displays_buat_listing_cta_and_responsive_category_filter_panel(): void
+    {
+        $response = $this->get(route('marketplace.index'));
+        $response->assertOk();
+
+        $response->assertSee('+ Buat Listing');
+        $response->assertDontSee('Ingin Berjualan?');
+        $response->assertSee('data-cy="btn-buat-listing"', false);
+        $response->assertSee('grid-cols-1 md:grid-cols-3', false);
+        $response->assertSee('max-h-[70vh]', false);
+        $response->assertSee('max-w-[calc(100vw-2rem)]', false);
+    }
 }
