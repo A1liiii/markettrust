@@ -236,4 +236,48 @@ class PerformanceOptimizationTest extends TestCase
         $hasListingsQueries = array_filter($sqlStrings, static fn (string $sql): bool => str_contains($sql, 'exists') && str_contains($sql, 'listings'));
         $this->assertLessThanOrEqual(1, count($hasListingsQueries), 'hasListings() should be memoized and not queried twice per page load.');
     }
+
+    public function test_catalog_cache_works_safely_with_serialized_database_cache_and_serializable_classes_disabled(): void
+    {
+        config()->set('cache.default', 'database');
+        config()->set('cache.serializable_classes', false);
+        Cache::setDefaultDriver('database');
+        Cache::flush();
+
+        $category = ProductCategory::create(['category_name' => 'Akun Game', 'is_active' => true]);
+        $product = Product::create(['category_id' => $category->category_id, 'product_name' => 'Mobile Legends', 'is_active' => true]);
+        ProductVariant::create(['product_id' => $product->product_id, 'variant_name' => 'Mythic Glory', 'is_active' => true]);
+
+        $cacheService = app(CatalogCacheService::class);
+
+        // Panggilan pertama mengisi database cache; panggilan kedua membaca hasil unserialize dengan allowed_classes=false
+        $cacheService->activeCategoryTree();
+        $tree = $cacheService->activeCategoryTree();
+        $this->assertCount(1, $tree);
+        $this->assertSame('Akun Game', $tree->first()->category_name);
+        $this->assertSame('Mobile Legends', $tree->first()->products->first()->product_name);
+        $this->assertSame('Mythic Glory', $tree->first()->products->first()->variants->first()->variant_name);
+
+        $cacheService->activeVariantsWithProduct();
+        $variants = $cacheService->activeVariantsWithProduct();
+        $this->assertCount(1, $variants);
+        $this->assertSame('Mobile Legends', $variants->first()->product->product_name);
+        $this->assertSame('Akun Game', $variants->first()->product->category->category_name);
+
+        $cacheService->activeCategoriesList();
+        $this->assertCount(1, $cacheService->activeCategoriesList());
+
+        $cacheService->activeProductsWithCategory();
+        $products = $cacheService->activeProductsWithCategory();
+        $this->assertCount(1, $products);
+        $this->assertSame('Akun Game', $products->first()->category->category_name);
+
+        // Pastikan halaman marketplace & admin audit logs juga normal saat dibaca berulang kali dengan database cache
+        $this->get(route('marketplace.index'))->assertOk();
+        $this->get(route('marketplace.index'))->assertOk();
+
+        $admin = $this->createAdmin();
+        $this->actingAs($admin)->get(route('admin.audit-logs.index'))->assertOk();
+        $this->actingAs($admin)->get(route('admin.audit-logs.index'))->assertOk();
+    }
 }
