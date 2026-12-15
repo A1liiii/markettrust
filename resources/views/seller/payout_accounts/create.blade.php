@@ -315,6 +315,33 @@
     document.addEventListener('DOMContentLoaded', function() {
         const checkedType = document.querySelector('input[name="destination_type"]:checked')?.value || 'BANK';
         switchDestinationType(checkedType);
+
+        const payoutForm = document.getElementById('payoutForm');
+        if (payoutForm) {
+            let isSubmitting = false;
+            const submitBtn = payoutForm.querySelector('button[type="submit"]');
+
+            payoutForm.addEventListener('submit', function (event) {
+                if (isSubmitting) {
+                    event.preventDefault();
+                    return;
+                }
+
+                isSubmitting = true;
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.setAttribute('aria-busy', 'true');
+                }
+            });
+
+            window.addEventListener('pageshow', function () {
+                isSubmitting = false;
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.removeAttribute('aria-busy');
+                }
+            });
+        }
     });
 </script>
 @endsection

@@ -174,4 +174,37 @@
 
     </div>
 </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const checkoutForm = document.getElementById('checkout-confirm-form');
+        const submitBtn = document.getElementById('btn-confirm-checkout');
+        if (!checkoutForm) {
+            return;
+        }
+
+        let isSubmitting = false;
+
+        checkoutForm.addEventListener('submit', function (event) {
+            if (isSubmitting) {
+                event.preventDefault();
+                return;
+            }
+
+            isSubmitting = true;
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.setAttribute('aria-busy', 'true');
+            }
+        });
+
+        window.addEventListener('pageshow', function () {
+            isSubmitting = false;
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.removeAttribute('aria-busy');
+            }
+        });
+    });
+</script>
 @endsection

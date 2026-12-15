@@ -18,6 +18,10 @@ class PreventDuplicateSubmission
 
     private const TOKEN_COOLDOWN_SECONDS = 1800;
 
+    private const IN_FLIGHT_WAIT_ATTEMPTS = 30;
+
+    private const IN_FLIGHT_WAIT_MICROSECONDS = 100000;
+
     /**
      * Handle an incoming request: inject backend idempotency tokens into HTML forms
      * and block duplicate state-mutating submissions across slow or queued connections.
@@ -38,27 +42,41 @@ class PreventDuplicateSubmission
             return $next($request);
         }
 
-        $hasDedicatedToken = $this->hasDedicatedToken($request);
-        $fingerprint = $this->buildFingerprint($request);
-        $lockKey = "idempotency:{$fingerprint}";
+        $lockSpecs = $this->resolveLockSpecs($request);
+        $acquiredKeys = [];
+        $collidingKey = null;
 
-        $acquired = Cache::add($lockKey, ['status' => 'processing'], self::IN_FLIGHT_LOCK_SECONDS);
+        foreach ($lockSpecs as $lockSpec) {
+            $acquired = Cache::add($lockSpec['key'], ['status' => 'processing'], self::IN_FLIGHT_LOCK_SECONDS);
 
-        if (! $acquired) {
+            if (! $acquired) {
+                $collidingKey = $lockSpec['key'];
+
+                foreach ($acquiredKeys as $acquiredKey) {
+                    Cache::forget($acquiredKey);
+                }
+
+                break;
+            }
+
+            $acquiredKeys[] = $lockSpec['key'];
+        }
+
+        if ($collidingKey !== null) {
             if ($request->expectsJson() || $request->is('api/*')) {
                 return response()->json([
                     'message' => 'Permintaan Anda sedang diproses. Mohon tunggu sebentar.',
                 ], 429);
             }
 
-            $existingState = Cache::get($lockKey);
+            $existingState = $this->waitForCompletedState($collidingKey);
             if (is_array($existingState) && ! empty($existingState['redirect_url']) && is_string($existingState['redirect_url'])) {
                 return redirect()->to($existingState['redirect_url'])
                     ->with('warning', 'Permintaan Anda sedang diproses. Mohon tidak menekan tombol berulang kali.');
             }
 
             return back()
-                ->withInput($request->except(['password', 'password_confirmation', '_idempotency_token']))
+                ->withInput($request->except(['password', 'password_confirmation', '_idempotency_token', 'submission_token']))
                 ->with('warning', 'Permintaan Anda sedang diproses. Mohon tidak menekan tombol berulang kali.');
         }
 
@@ -66,21 +84,25 @@ class PreventDuplicateSubmission
             $response = $next($request);
 
             if ($this->shouldReleaseImmediately($request, $response)) {
-                Cache::forget($lockKey);
+                foreach ($acquiredKeys as $acquiredKey) {
+                    Cache::forget($acquiredKey);
+                }
             } else {
-                $cooldown = $hasDedicatedToken
-                    ? self::TOKEN_COOLDOWN_SECONDS
-                    : self::PAYLOAD_COOLDOWN_SECONDS;
-
-                Cache::put($lockKey, [
+                $statePayload = [
                     'status' => 'completed',
                     'redirect_url' => $this->resolveForwardRedirectUrl($request, $response),
-                ], $cooldown);
+                ];
+
+                foreach ($lockSpecs as $lockSpec) {
+                    Cache::put($lockSpec['key'], $statePayload, $lockSpec['cooldown']);
+                }
             }
 
             return $response;
         } catch (\Throwable $e) {
-            Cache::forget($lockKey);
+            foreach ($acquiredKeys as $acquiredKey) {
+                Cache::forget($acquiredKey);
+            }
 
             throw $e;
         }
@@ -123,23 +145,89 @@ class PreventDuplicateSubmission
     }
 
     /**
-     * Check whether the request carries an explicit idempotency key header or form token.
+     * Resolve all cache lock specifications (token-based + payload-based) for the incoming request.
+     *
+     * @return list<array{key: string, cooldown: int}>
      */
-    protected function hasDedicatedToken(Request $request): bool
+    protected function resolveLockSpecs(Request $request): array
     {
-        $headerKey = trim((string) (
+        $userIdentifier = (string) ($request->user()?->user_id ?? $request->ip());
+        $pathIdentifier = trim($request->path(), '/');
+
+        $explicitKey = trim((string) (
             $request->header('Idempotency-Key')
             ?? $request->header('X-Idempotency-Key')
             ?? ''
         ));
 
-        if ($headerKey !== '') {
-            return true;
+        if ($explicitKey !== '') {
+            return [[
+                'key' => 'idempotency:header:'.hash('sha256', implode('|', [
+                    $userIdentifier,
+                    $request->method(),
+                    $pathIdentifier,
+                    'key:'.$explicitKey,
+                ])),
+                'cooldown' => self::TOKEN_COOLDOWN_SECONDS,
+            ]];
         }
 
-        $formToken = trim((string) $request->input('_idempotency_token', ''));
+        $specs = [];
 
-        return $formToken !== '';
+        $formToken = trim((string) $request->input('_idempotency_token', ''));
+        if ($formToken !== '') {
+            $specs[] = [
+                'key' => 'idempotency:token:'.hash('sha256', implode('|', [
+                    $userIdentifier,
+                    $request->method(),
+                    $pathIdentifier,
+                    'form_token:'.$formToken,
+                ])),
+                'cooldown' => self::TOKEN_COOLDOWN_SECONDS,
+            ];
+        }
+
+        $submissionToken = trim((string) $request->input('submission_token', ''));
+        if ($submissionToken !== '' && $submissionToken !== $formToken) {
+            $specs[] = [
+                'key' => 'idempotency:submission:'.hash('sha256', implode('|', [
+                    $userIdentifier,
+                    $request->method(),
+                    $pathIdentifier,
+                    'submission_token:'.$submissionToken,
+                ])),
+                'cooldown' => self::TOKEN_COOLDOWN_SECONDS,
+            ];
+        }
+
+        $specs[] = [
+            'key' => 'idempotency:payload:'.$this->buildPayloadFingerprint($request, $userIdentifier, $pathIdentifier),
+            'cooldown' => self::PAYLOAD_COOLDOWN_SECONDS,
+        ];
+
+        return $specs;
+    }
+
+    /**
+     * Wait briefly when a colliding lock is still processing so the duplicate request
+     * can follow the completed forward redirect instead of bouncing back to the form.
+     *
+     * @return array{status?: string, redirect_url?: ?string}|null
+     */
+    protected function waitForCompletedState(string $lockKey): ?array
+    {
+        $existingState = Cache::get($lockKey);
+
+        for ($attempt = 0; $attempt < self::IN_FLIGHT_WAIT_ATTEMPTS; $attempt++) {
+            if (! is_array($existingState) || ($existingState['status'] ?? null) !== 'processing') {
+                break;
+            }
+
+            usleep(self::IN_FLIGHT_WAIT_MICROSECONDS);
+            $existingState = Cache::get($lockKey);
+        }
+
+        return is_array($existingState) ? $existingState : null;
     }
 
     /**
@@ -165,33 +253,15 @@ class PreventDuplicateSubmission
     }
 
     /**
-     * Build a deterministic SHA-256 fingerprint for the incoming request.
+     * Build a deterministic SHA-256 fingerprint for the request payload (independent of form tokens).
      */
-    protected function buildFingerprint(Request $request): string
+    protected function buildPayloadFingerprint(Request $request, string $userIdentifier, string $pathIdentifier): string
     {
-        $userIdentifier = (string) ($request->user()?->user_id ?? $request->ip());
-        $pathIdentifier = trim($request->path(), '/');
-
-        $explicitKey = trim((string) (
-            $request->header('Idempotency-Key')
-            ?? $request->header('X-Idempotency-Key')
-            ?? ''
-        ));
-
-        if ($explicitKey !== '') {
-            return hash('sha256', implode('|', [
-                $userIdentifier,
-                $request->method(),
-                $pathIdentifier,
-                'key:'.$explicitKey,
-            ]));
-        }
-
-        $formToken = trim((string) $request->input('_idempotency_token', ''));
         $allFiles = $request->allFiles();
         $excludedKeys = array_unique(array_merge([
             '_token',
             '_idempotency_token',
+            'submission_token',
             'images',
             'evidence_files',
             'attachment',
@@ -206,7 +276,6 @@ class PreventDuplicateSubmission
             $userIdentifier,
             $request->method(),
             $pathIdentifier,
-            'token:'.$formToken,
             json_encode($payload),
             json_encode($fileSignatures),
         ]));

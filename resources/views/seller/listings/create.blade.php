@@ -498,9 +498,31 @@
         }
 
         if (form) {
-            form.addEventListener('submit', function () {
+            let isSubmitting = false;
+            const submitBtn = form.querySelector('button[type="submit"]');
+
+            form.addEventListener('submit', function (event) {
+                if (isSubmitting) {
+                    event.preventDefault();
+                    return;
+                }
+
                 if (priceDisplay.value) {
                     priceHidden.value = priceDisplay.value.replace(/\D/g, '');
+                }
+
+                isSubmitting = true;
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.setAttribute('aria-busy', 'true');
+                }
+            });
+
+            window.addEventListener('pageshow', function () {
+                isSubmitting = false;
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.removeAttribute('aria-busy');
                 }
             });
         }
