@@ -38,7 +38,14 @@ class MarketplaceController extends Controller
 
         $categories = $this->catalogCache->activeCategoryTree();
 
-        $totalActiveListings = Listing::query()->active()->count();
+        $hasActiveFilters = ! empty($validated['q'])
+            || ! empty($validated['category_id'])
+            || ! empty($validated['product_id'])
+            || ! empty($validated['variant_id']);
+
+        $totalActiveListings = $hasActiveFilters
+            ? Listing::query()->active()->count()
+            : $listings->total();
 
         return view('marketplace.index', [
             'listings' => $listings,

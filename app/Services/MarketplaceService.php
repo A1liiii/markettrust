@@ -70,7 +70,37 @@ class MarketplaceService implements MarketplaceServiceInterface
             default => $query->latest('listing_id'),
         };
 
-        return $query->paginate($perPage)->withQueryString();
+        $paginator = $query->paginate($perPage)->withQueryString();
+
+        // Preload jumlah transaksi selesai tiap penjual dalam 1 query GROUP BY (bebas N+1)
+        $items = $paginator->items();
+        $sellerIds = [];
+        foreach ($items as $item) {
+            if ($item->seller_id) {
+                $sellerIds[(int) $item->seller_id] = true;
+            }
+        }
+
+        if (! empty($sellerIds)) {
+            $soldCounts = DB::table('transactions')
+                ->join('agreements', 'agreements.agreement_id', '=', 'transactions.agreement_id')
+                ->whereIn('agreements.seller_id', array_keys($sellerIds))
+                ->where('transactions.status', 'COMPLETED')
+                ->selectRaw('agreements.seller_id, COUNT(*) as total')
+                ->groupBy('agreements.seller_id')
+                ->pluck('total', 'seller_id');
+
+            foreach ($items as $item) {
+                if ($item->seller !== null) {
+                    $item->seller->setAttribute(
+                        'preloaded_seller_transactions_count',
+                        (int) ($soldCounts[$item->seller_id] ?? 0)
+                    );
+                }
+            }
+        }
+
+        return $paginator;
     }
 
     /**

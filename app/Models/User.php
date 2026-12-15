@@ -27,6 +27,8 @@ class User extends Authenticatable
 
     protected ?bool $cachedHasListings = null;
 
+    protected ?int $cachedSellerTransactionsCount = null;
+
     /**
      * The attributes that are mass assignable.
      *
@@ -239,11 +241,19 @@ class User extends Authenticatable
     }
 
     /**
-     * Transaksi selesai sebagai Seller.
+     * Transaksi selesai sebagai Seller (mendukung nilai preloaded & memoization in-request bebas N+1).
      */
     public function getSellerTransactionsCountAttribute(): int
     {
-        return Transaction::query()
+        if (array_key_exists('preloaded_seller_transactions_count', $this->attributes)) {
+            return (int) $this->attributes['preloaded_seller_transactions_count'];
+        }
+
+        if ($this->cachedSellerTransactionsCount !== null) {
+            return $this->cachedSellerTransactionsCount;
+        }
+
+        return $this->cachedSellerTransactionsCount = Transaction::query()
             ->whereHas('agreement', fn ($query) => $query->where('seller_id', $this->user_id))
             ->where('status', 'COMPLETED')
             ->count();
