@@ -3,11 +3,13 @@
 namespace App\Models;
 
 use App\Contracts\Services\FeeCalculationServiceInterface;
+use App\Services\CatalogCacheService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
 
 class Listing extends Model
 {
@@ -37,6 +39,17 @@ class Listing extends Model
             'estimated_delivery_value' => 'integer',
             'image_urls' => 'array',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        $invalidate = static function (self $listing): void {
+            Cache::forget(CatalogCacheService::userHasListingsKey((int) $listing->seller_id));
+            Cache::forget(CatalogCacheService::KEY_HOME_STATS);
+        };
+
+        static::created($invalidate);
+        static::deleted($invalidate);
     }
 
     public function seller(): BelongsTo

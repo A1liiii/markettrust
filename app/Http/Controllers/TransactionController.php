@@ -5,17 +5,17 @@ namespace App\Http\Controllers;
 use App\Contracts\Services\PaymentServiceInterface;
 use App\Enums\TransactionStatus;
 use App\Models\KeepObligation;
-use App\Models\ProductVariant;
 use App\Models\Transaction;
+use App\Services\CatalogCacheService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 use Throwable;
 
 class TransactionController extends Controller
 {
     public function __construct(
-        protected PaymentServiceInterface $paymentService
+        protected PaymentServiceInterface $paymentService,
+        protected CatalogCacheService $catalogCache,
     ) {}
 
     /**
@@ -60,9 +60,7 @@ class TransactionController extends Controller
         }
 
         $transactions = $query->paginate(10)->withQueryString();
-        $availableVariants = ProductVariant::with(['product.category'])
-            ->where('is_active', true)
-            ->get();
+        $availableVariants = $this->catalogCache->activeVariantsWithProduct();
 
         return view('transactions.index', [
             'transactions' => $transactions,
@@ -117,11 +115,8 @@ class TransactionController extends Controller
             'cancellations.requestedBy',
             'cancellations.reviewedBy',
             'cancellations.keepObligation.deductions.settlement',
+            'settlement.attempts',
         ];
-
-        if (Schema::hasTable('settlement_attempts')) {
-            $relations[] = 'settlement.attempts';
-        }
 
         $transaction->load($relations);
 

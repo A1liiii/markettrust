@@ -1,12 +1,5 @@
 <!-- Global Floating Chat Widget Experience (MarketTrust Bubble Pop UI) -->
 @auth
-@php
-    $drawerVariants = \App\Models\ProductVariant::with(['product.category'])
-        ->where('is_active', true)
-        ->whereHas('product', fn ($q) => $q->where('is_active', true))
-        ->orderBy('variant_name', 'asc')
-        ->get();
-@endphp
 <!-- 1. Floating Action Bubble Launcher (Sudut Kanan Bawah) -->
 <div id="global-dm-floating-launcher"
      class="fixed bottom-6 right-6 z-40 transition-all duration-400 ease-[cubic-bezier(0.16,1,0.3,1)]"
@@ -343,13 +336,7 @@
                         </span>
                     </label>
                     <select id="global-dm-sheet-variant" class="glass-input text-[10px] w-full py-1 px-2 rounded-lg font-medium leading-tight">
-                        @if(isset($drawerVariants) && $drawerVariants->isNotEmpty())
-                            @foreach($drawerVariants as $v)
-                                <option value="{{ $v->variant_id }}" data-price="{{ (float)$v->price_base }}" data-name="{{ $v->variant_name }}">
-                                    {{ $v->variant_name }} ({{ $v->product?->name ?? 'Produk' }}) - Rp {{ number_format($v->price_base, 0, ',', '.') }}
-                                </option>
-                            @endforeach
-                        @endif
+                        <option value="">Memuat daftar varian...</option>
                     </select>
                 </div>
 
@@ -1763,13 +1750,64 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    function openInchatAgreementSheet() {
+    const DRAWER_VARIANTS_CACHE_KEY = 'mt_catalog_variants_v1';
+    const DRAWER_VARIANTS_TTL_MS = 5 * 60 * 1000;
+    let drawerVariantsLoaded = false;
+
+    function populateDrawerVariantOptions(variants) {
+        if (!sheetVariantSelect || !Array.isArray(variants)) return;
+        sheetVariantSelect.innerHTML = '';
+        variants.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = String(v.variant_id);
+            opt.dataset.name = v.variant_name || '';
+            opt.textContent = v.label || `${v.variant_name} (${v.product_name || 'Produk'})`;
+            sheetVariantSelect.appendChild(opt);
+        });
+        drawerVariantsLoaded = variants.length > 0;
+    }
+
+    async function ensureDrawerVariantsLoaded() {
+        if (drawerVariantsLoaded) return;
+
+        try {
+            const cachedRaw = sessionStorage.getItem(DRAWER_VARIANTS_CACHE_KEY);
+            if (cachedRaw) {
+                const parsed = JSON.parse(cachedRaw);
+                if (parsed && Array.isArray(parsed.variants) && (Date.now() - Number(parsed.cached_at || 0)) < DRAWER_VARIANTS_TTL_MS) {
+                    populateDrawerVariantOptions(parsed.variants);
+                    return;
+                }
+            }
+        } catch (e) {}
+
+        try {
+            const res = await fetch('{{ route('catalog.variants.json') }}', {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (Array.isArray(data.variants)) {
+                populateDrawerVariantOptions(data.variants);
+                try {
+                    sessionStorage.setItem(DRAWER_VARIANTS_CACHE_KEY, JSON.stringify({
+                        cached_at: Date.now(),
+                        variants: data.variants,
+                    }));
+                } catch (e) {}
+            }
+        } catch (e) {}
+    }
+
+    async function openInchatAgreementSheet() {
         if (!inchatSheet) return;
         inchatSheet.classList.remove('hidden');
         if (sheetStep1) sheetStep1.classList.remove('hidden');
         if (sheetStep2) sheetStep2.classList.add('hidden');
         if (reviewCheck) reviewCheck.checked = false;
         if (submitAgreementBtn) submitAgreementBtn.disabled = true;
+
+        await ensureDrawerVariantsLoaded();
 
         // Auto-fill from conversation context (Forum Post / Listing / Context)
         if (currentThreadData) {

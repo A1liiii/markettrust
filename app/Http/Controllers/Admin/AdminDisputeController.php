@@ -10,6 +10,7 @@ use App\Models\Complaint;
 use App\Models\TransactionDeadlineEvent;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Throwable;
 
@@ -52,11 +53,16 @@ class AdminDisputeController extends Controller
 
         $complaints = $query->paginate(15)->withQueryString();
 
+        $statusCounts = DB::table('complaints')
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
         $stats = [
-            'total' => Complaint::count(),
-            'open' => Complaint::where('status', 'OPEN')->count(),
-            'reviewing' => Complaint::where('status', 'REVIEWING')->count(),
-            'resolved' => Complaint::where('status', 'RESOLVED')->count(),
+            'total' => (int) $statusCounts->sum(),
+            'open' => (int) ($statusCounts['OPEN'] ?? 0),
+            'reviewing' => (int) ($statusCounts['REVIEWING'] ?? 0),
+            'resolved' => (int) ($statusCounts['RESOLVED'] ?? 0),
         ];
 
         return view('admin.disputes.index', compact('complaints', 'stats', 'statusFilter', 'search'));
@@ -136,7 +142,7 @@ class AdminDisputeController extends Controller
 
             return redirect()
                 ->route('admin.disputes.show', $complaint)
-                ->with('success', 'Keputusan sengketa berhasil ditetapkan dan instruksi penyelesaian finansial (Settlement) telah disiapkan.');
+                ->with('success', 'Putusan komplain berhasil ditetapkan dan instruksi penyelesaian dana telah disiapkan.');
         } catch (Throwable $e) {
             return redirect()
                 ->route('admin.disputes.show', $complaint)

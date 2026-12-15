@@ -38,8 +38,8 @@ class AdminCancellationController extends Controller
             );
 
             $msg = $decision === 'APPROVED'
-                ? 'Pengajuan pembatalan telah disetujui. Status transaksi kini CANCELLED untuk proses pengembalian dana.'
-                : 'Pengajuan pembatalan telah ditolak. Transaksi tetap dilanjutkan dalam status PAID.';
+                ? 'Pengajuan pembatalan telah disetujui. Transaksi kini berstatus Dibatalkan dan diteruskan ke antrean pengembalian dana.'
+                : 'Pengajuan pembatalan telah ditolak. Transaksi tetap dilanjutkan untuk diproses penjual.';
 
             return back()->with('success', $msg);
         } catch (InvalidArgumentException $e) {

@@ -19,7 +19,6 @@ use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 use LogicException;
 
@@ -173,8 +172,8 @@ class MarketplaceService implements MarketplaceServiceInterface
      */
     public function validateSellerPayoutAvailable(User $seller): bool
     {
-        // 1. Periksa tabel seller_payout_accounts jika ada
-        if (Schema::hasTable('seller_payout_accounts')) {
+        // 1. Periksa tabel seller_payout_accounts (hanya jika seller sudah tersimpan di DB)
+        if ($seller->user_id !== null) {
             $hasActiveAccount = DB::table('seller_payout_accounts')
                 ->where('seller_id', $seller->user_id)
                 ->where('is_active', true)

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'Admin Control Panel') - MarketTrust</title>
+    <title>@yield('title', 'Panel Administrasi') - MarketTrust</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <link rel="alternate icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
     <link rel="preconnect" href="https://fonts.bunny.net">
@@ -30,7 +30,7 @@
             </div>
             <div>
                 <span class="text-base font-bold text-slate-900 tracking-tight">Market<span class="text-indigo-600">Trust</span></span>
-                <span class="block text-[10px] uppercase font-bold text-indigo-600 tracking-wider">Control Panel</span>
+                <span class="block text-[10px] uppercase font-bold text-indigo-600 tracking-wider">Panel Admin</span>
             </div>
         </div>
 
@@ -59,7 +59,7 @@
                             <span class="text-base font-bold tracking-tight text-slate-900 truncate">Market<span class="text-indigo-600">Trust</span></span>
                         </div>
                         <span class="inline-block glass-badge glass-badge-primary text-[9px] py-0.2 px-1.5 font-bold">
-                            Control Panel
+                            Panel Admin
                         </span>
                     </div>
                 </a>
@@ -79,7 +79,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                     </svg>
                 </span>
-                <input id="admin-menu-search" type="text" placeholder="Search..." class="w-full pl-9 pr-12 py-2 text-xs rounded-xl bg-white/70 hover:bg-white focus:bg-white border border-slate-200/80 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 placeholder-slate-400 text-slate-800 transition duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] outline-hidden">
+                <input id="admin-menu-search" type="text" placeholder="Cari menu..." class="w-full pl-9 pr-12 py-2 text-xs rounded-xl bg-white/70 hover:bg-white focus:bg-white border border-slate-200/80 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 placeholder-slate-400 text-slate-800 transition duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] outline-hidden">
                 <span class="absolute inset-y-0 right-0 pr-5.5 flex items-center pointer-events-none">
                     <kbd class="px-1.5 py-0.5 text-[9px] font-semibold text-slate-400 bg-white border border-slate-200/80 rounded shadow-2xs">⌘K</kbd>
                 </span>
@@ -127,12 +127,12 @@
                             @endif
                         </a>
 
-                        <a href="{{ route('admin.transactions.index') }}" data-label="transaksi & escrow rekber pembayaran keuangan" class="sidebar-menu-item relative overflow-hidden flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:translate-x-1 group {{ request()->routeIs('admin.transactions.*') ? 'text-indigo-700 bg-white/95 border border-indigo-200/80 shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white/70' }}">
+                        <a href="{{ route('admin.transactions.index') }}" data-label="transaksi pembayaran pencairan payout refund pembatalan keuangan" class="sidebar-menu-item relative overflow-hidden flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:translate-x-1 group {{ request()->routeIs('admin.transactions.*') ? 'text-indigo-700 bg-white/95 border border-indigo-200/80 shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white/70' }}">
                             <div class="flex items-center gap-2.5 min-w-0">
                                 <svg class="w-4 h-4 shrink-0 transition-colors duration-200 {{ request()->routeIs('admin.transactions.*') ? 'text-indigo-600' : 'text-slate-400 group-hover:text-slate-600' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
                                 </svg>
-                                <span class="truncate">Transaksi & Escrow</span>
+                                <span class="truncate">Transaksi</span>
                             </div>
                             @if (request()->routeIs('admin.transactions.*'))
                                 <div class="absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-indigo-500/25 via-indigo-400/10 to-transparent pointer-events-none"></div>
@@ -140,12 +140,12 @@
                             @endif
                         </a>
 
-                        <a href="{{ route('admin.disputes.index') }}" data-label="sengketa & komplain dispute resolusi masalah" class="sidebar-menu-item relative overflow-hidden flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:translate-x-1 group {{ request()->routeIs('admin.disputes.*') ? 'text-indigo-700 bg-white/95 border border-indigo-200/80 shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white/70' }}">
+                        <a href="{{ route('admin.disputes.index') }}" data-label="komplain sengketa resolusi investigasi masalah" class="sidebar-menu-item relative overflow-hidden flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:translate-x-1 group {{ request()->routeIs('admin.disputes.*') ? 'text-indigo-700 bg-white/95 border border-indigo-200/80 shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white/70' }}">
                             <div class="flex items-center gap-2.5 min-w-0">
                                 <svg class="w-4 h-4 shrink-0 transition-colors duration-200 {{ request()->routeIs('admin.disputes.*') ? 'text-indigo-600' : 'text-slate-400 group-hover:text-slate-600' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/>
                                 </svg>
-                                <span class="truncate">Sengketa & Komplain</span>
+                                <span class="truncate">Komplain</span>
                             </div>
                             @if (request()->routeIs('admin.disputes.*'))
                                 <div class="absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-indigo-500/25 via-indigo-400/10 to-transparent pointer-events-none"></div>
@@ -166,7 +166,7 @@
                                 <svg class="w-4 h-4 shrink-0 transition-colors duration-200 {{ request()->routeIs('admin.users.*') ? 'text-indigo-600' : 'text-slate-400 group-hover:text-slate-600' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
                                 </svg>
-                                <span class="truncate">Pengguna & Akun</span>
+                                <span class="truncate">Pengguna</span>
                             </div>
                             @if (request()->routeIs('admin.users.*'))
                                 <div class="absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-indigo-500/25 via-indigo-400/10 to-transparent pointer-events-none"></div>
@@ -191,69 +191,98 @@
             </div>
         </div>
 
-        <!-- Bottom Section: Engine Status Card & User Profile Card (Workly Style) -->
-        <div class="p-3 border-t border-slate-200/60 space-y-3 shrink-0 w-64 lg:w-72">
-            <!-- System Action / Status Card (Boost with AI Style) -->
-            <div class="rounded-2xl p-3 bg-gradient-to-br from-white/90 to-indigo-50/40 border border-white/90 shadow-2xs space-y-2">
-                <div class="flex items-center gap-2">
-                    <div class="w-6 h-6 rounded-lg bg-indigo-500/15 text-indigo-600 flex items-center justify-center shrink-0">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                        </svg>
-                    </div>
-                    <span class="text-xs font-bold text-slate-900 tracking-tight">Escrow Engine Active</span>
+        <!-- Bottom Section: Compact Quick Link & Interactive Admin Account Menu -->
+        <div class="p-3 border-t border-slate-200/70 bg-white/40 space-y-2 shrink-0 w-64 lg:w-72">
+            <!-- Compact Storefront Shortcut -->
+            <a href="{{ route('home') }}" class="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-indigo-700 bg-white/55 hover:bg-white border border-slate-200/60 hover:border-indigo-200/80 shadow-2xs transition group">
+                <div class="flex items-center gap-2 min-w-0">
+                    <svg class="w-4 h-4 text-slate-400 group-hover:text-indigo-600 transition shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/>
+                    </svg>
+                    <span class="truncate">Buka Situs Utama</span>
                 </div>
-                <p class="text-[11px] text-slate-500 leading-relaxed">
-                    Sistem transaksi rekber digital aktif & terpantau otomatis 24/7.
-                </p>
-                <a href="{{ route('home') }}" class="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-600 text-white text-xs font-bold shadow-sm shadow-indigo-500/20 transition">
-                    <span>Buka Platform Publik</span>
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                </a>
-            </div>
+                <svg class="w-3.5 h-3.5 text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                </svg>
+            </a>
 
             @auth
-                <!-- Admin User Profile Card (Damir S. Style) -->
-                <div class="rounded-2xl p-2.5 bg-white/80 border border-white/90 shadow-2xs space-y-2">
-                    <div class="flex items-center justify-between gap-2">
-                        <a href="{{ route('profile.show') }}" class="flex items-center gap-2.5 min-w-0 flex-1 group" title="Lihat Profil Saya">
+                <!-- Interactive Admin Profile Switcher & Popover Menu -->
+                <div class="relative" id="admin-profile-menu-wrapper">
+                    <!-- Drop-up Account Menu -->
+                    <div
+                        id="admin-profile-popover"
+                        class="hidden absolute bottom-full inset-x-0 mb-2 rounded-2xl bg-white/95 backdrop-blur-xl border border-slate-200/90 shadow-xl p-1.5 z-40 origin-bottom transition-all duration-150"
+                        role="menu"
+                        aria-labelledby="admin-profile-menu-btn"
+                    >
+                        <div class="px-2.5 py-2 border-b border-slate-100 mb-1">
+                            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Akun Administrator</p>
+                            <p class="text-xs font-bold text-slate-900 truncate mt-0.5">{{ '@' . auth()->user()->username }}</p>
+                            <p class="text-[11px] text-slate-500 truncate">{{ auth()->user()->email }}</p>
+                        </div>
+
+                        <a
+                            href="{{ route('profile.show') }}"
+                            role="menuitem"
+                            class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-indigo-700 hover:bg-indigo-50/70 transition"
+                        >
+                            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                            </svg>
+                            <span>Profil &amp; Pengaturan Akun</span>
+                        </a>
+
+                        <div class="my-1 border-t border-slate-100"></div>
+
+                        <form action="{{ route('logout') }}" method="POST">
+                            @csrf
+                            <button
+                                type="submit"
+                                role="menuitem"
+                                class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 transition cursor-pointer"
+                            >
+                                <svg class="w-4 h-4 text-rose-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                                </svg>
+                                <span>Keluar</span>
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Profile Trigger Button -->
+                    <button
+                        type="button"
+                        id="admin-profile-menu-btn"
+                        aria-haspopup="menu"
+                        aria-expanded="false"
+                        class="w-full flex items-center justify-between gap-2.5 p-2 rounded-xl bg-white/85 hover:bg-white border border-slate-200/70 hover:border-indigo-200/90 shadow-2xs transition cursor-pointer text-left group"
+                    >
+                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
                             <x-user-avatar
                                 :user="auth()->user()"
-                                size="w-9 h-9"
+                                size="w-8 h-8"
                                 text-size="text-xs"
                                 img-class="ring-1 ring-slate-200"
                                 fallback-class="shadow-xs"
                             />
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center gap-1.5">
-                                    <span class="block text-xs font-bold text-slate-900 truncate group-hover:text-indigo-600 transition">
+                                    <span class="block text-xs font-bold text-slate-900 truncate group-hover:text-indigo-700 transition">
                                         {{ '@' . auth()->user()->username }}
                                     </span>
-                                    <span class="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-indigo-100 text-indigo-700 shrink-0">
+                                    <span class="text-[9px] font-bold px-1.5 py-0.5 leading-none rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/70 shrink-0">
                                         ADMIN
                                     </span>
                                 </div>
                                 <span class="block text-[11px] text-slate-500 truncate mt-0.5">{{ auth()->user()->email }}</span>
                             </div>
-                        </a>
+                        </div>
 
-                        <a href="{{ route('profile.show') }}" class="p-1 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-slate-100 transition shrink-0" title="Pengaturan Profil">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4"/>
-                            </svg>
-                        </a>
-                    </div>
-
-                    <!-- Direct Clean Logout Form & Button -->
-                    <form action="{{ route('logout') }}" method="POST" class="pt-2 border-t border-slate-200/70">
-                        @csrf
-                        <button type="submit" class="w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-xs font-bold transition">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-                            </svg>
-                            <span>Logout</span>
-                        </button>
-                    </form>
+                        <svg id="admin-profile-chevron" class="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4"/>
+                        </svg>
+                    </button>
                 </div>
             @endauth
         </div>
@@ -274,7 +303,7 @@
                             MT
                         </div>
                         <div>
-                            <span class="text-sm font-bold text-slate-900">Control Panel</span>
+                            <span class="text-sm font-bold text-slate-900">Panel Admin</span>
                             <span class="block text-[10px] text-indigo-600 font-semibold">MarketTrust</span>
                         </div>
                     </div>
@@ -290,7 +319,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                         </svg>
                     </span>
-                    <input id="admin-mobile-menu-search" type="text" placeholder="Search..." class="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-white border border-slate-200/80 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 placeholder-slate-400 text-slate-800 transition outline-hidden">
+                    <input id="admin-mobile-menu-search" type="text" placeholder="Cari menu..." class="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-white border border-slate-200/80 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 placeholder-slate-400 text-slate-800 transition outline-hidden">
                 </div>
 
                 <!-- Mobile Navigation List -->
@@ -303,14 +332,14 @@
                         <span class="block px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Inventaris & Finansial</span>
                         <div class="space-y-1">
                             <a href="{{ route('admin.catalog.index') }}" data-label="katalog digital" class="sidebar-menu-item block px-3 py-2 rounded-xl text-xs font-semibold transition {{ request()->routeIs('admin.catalog.*') ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100' }}">Katalog Digital</a>
-                            <a href="{{ route('admin.transactions.index') }}" data-label="transaksi & escrow" class="sidebar-menu-item block px-3 py-2 rounded-xl text-xs font-semibold transition {{ request()->routeIs('admin.transactions.*') ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100' }}">Transaksi & Escrow</a>
-                            <a href="{{ route('admin.disputes.index') }}" data-label="sengketa & komplain" class="sidebar-menu-item block px-3 py-2 rounded-xl text-xs font-semibold transition {{ request()->routeIs('admin.disputes.*') ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100' }}">Sengketa & Komplain</a>
+                            <a href="{{ route('admin.transactions.index') }}" data-label="transaksi" class="sidebar-menu-item block px-3 py-2 rounded-xl text-xs font-semibold transition {{ request()->routeIs('admin.transactions.*') ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100' }}">Transaksi</a>
+                            <a href="{{ route('admin.disputes.index') }}" data-label="komplain" class="sidebar-menu-item block px-3 py-2 rounded-xl text-xs font-semibold transition {{ request()->routeIs('admin.disputes.*') ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100' }}">Komplain</a>
                         </div>
                     </div>
                     <div>
                         <span class="block px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Sistem & Keamanan</span>
                         <div class="space-y-1">
-                            <a href="{{ route('admin.users.index') }}" data-label="pengguna & akun" class="sidebar-menu-item block px-3 py-2 rounded-xl text-xs font-semibold transition {{ request()->routeIs('admin.users.*') ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100' }}">Pengguna & Akun</a>
+                            <a href="{{ route('admin.users.index') }}" data-label="pengguna akun moderasi laporan user member" class="sidebar-menu-item block px-3 py-2 rounded-xl text-xs font-semibold transition {{ request()->routeIs('admin.users.*') ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100' }}">Pengguna</a>
                             <a href="{{ route('admin.audit-logs.index') }}" data-label="audit log" class="sidebar-menu-item block px-3 py-2 rounded-xl text-xs font-semibold transition {{ request()->routeIs('admin.audit-logs.*') ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100' }}">Audit Log</a>
                         </div>
                     </div>
@@ -319,20 +348,39 @@
 
             <!-- Bottom Mobile Profile -->
             <div class="pt-3 border-t border-slate-200/80 space-y-2 shrink-0">
+                <a href="{{ route('home') }}" class="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-indigo-700 bg-slate-50 hover:bg-indigo-50/60 border border-slate-200/70 transition">
+                    <span>Buka Situs Utama</span>
+                    <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                    </svg>
+                </a>
                 @auth
-                    <div class="flex items-center justify-between text-xs text-slate-600">
-                        <span>Login: <strong class="text-slate-900">{{ '@' . auth()->user()->username }}</strong></span>
-                        <span class="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-indigo-100 text-indigo-700">ADMIN</span>
+                    <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50/90 border border-slate-200/70">
+                        <a href="{{ route('profile.show') }}" class="flex items-center gap-2 min-w-0 flex-1">
+                            <x-user-avatar
+                                :user="auth()->user()"
+                                size="w-8 h-8"
+                                text-size="text-xs"
+                                img-class="ring-1 ring-slate-200"
+                                fallback-class="shadow-xs"
+                            />
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs font-bold text-slate-900 truncate">{{ '@' . auth()->user()->username }}</span>
+                                    <span class="text-[9px] font-bold px-1.5 py-0.5 leading-none rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/70 shrink-0">ADMIN</span>
+                                </div>
+                                <span class="block text-[10px] text-slate-500 truncate">{{ auth()->user()->email }}</span>
+                            </div>
+                        </a>
+                        <form action="{{ route('logout') }}" method="POST" class="shrink-0">
+                            @csrf
+                            <button type="submit" class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition" title="Keluar" aria-label="Keluar">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                                </svg>
+                            </button>
+                        </form>
                     </div>
-                    <form action="{{ route('logout') }}" method="POST">
-                        @csrf
-                        <button type="submit" class="w-full flex items-center justify-center gap-1.5 py-2 text-center text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl transition">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-                            </svg>
-                            <span>Logout</span>
-                        </button>
-                    </form>
                 @endauth
             </div>
         </div>
@@ -356,7 +404,7 @@
 
                 <div class="flex items-center gap-2 text-xs text-slate-500 font-medium">
                     <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span>System Health: Operational</span>
+                    <span>Status Sistem: Operasional</span>
                 </div>
             </div>
 
@@ -376,11 +424,20 @@
         <!-- Flash Alerts -->
         <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 mt-4">
             @if (session('success'))
-                <div class="glass-alert glass-alert-success mb-4">
+                <div class="glass-alert glass-alert-success mb-4" data-cy="alert-success">
                     <svg class="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                     </svg>
                     <div class="text-sm font-medium">{{ session('success') }}</div>
+                </div>
+            @endif
+
+            @if (session('error'))
+                <div class="glass-alert glass-alert-error mb-4" data-cy="alert-error">
+                    <svg class="w-5 h-5 text-rose-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <div class="text-sm font-medium text-rose-900">{{ session('error') }}</div>
                 </div>
             @endif
 
@@ -427,7 +484,7 @@
         <!-- Compact Admin Footer -->
         <footer class="mt-auto border-t border-white/60 bg-white/40 py-4 px-6 text-xs text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2">
             <div>
-                <strong>MarketTrust Control Panel</strong> &copy; 2026. Hak Cipta Terlindungi.
+                <strong>MarketTrust Panel Administrasi</strong> &copy; 2026. Hak Cipta Terlindungi.
             </div>
         </footer>
     </div>
@@ -570,7 +627,35 @@
         setupMenuFilter('admin-menu-search', 'admin-menu-list');
         setupMenuFilter('admin-mobile-menu-search', 'admin-mobile-menu-list');
 
-        // 4. Keyboard Shortcuts: Cmd+B / Ctrl+B to toggle sidebar, Cmd+K / Ctrl+K to search, Esc to close
+        // 4. Interactive Admin Profile Drop-up Popover
+        const profileMenuBtn = document.getElementById('admin-profile-menu-btn');
+        const profilePopover = document.getElementById('admin-profile-popover');
+        const profileWrapper = document.getElementById('admin-profile-menu-wrapper');
+
+        function setProfilePopoverOpen(open) {
+            if (!profileMenuBtn || !profilePopover) return;
+            profileMenuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (open) {
+                profilePopover.classList.remove('hidden');
+            } else {
+                profilePopover.classList.add('hidden');
+            }
+        }
+
+        if (profileMenuBtn && profilePopover) {
+            profileMenuBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                setProfilePopoverOpen(profilePopover.classList.contains('hidden'));
+            });
+
+            document.addEventListener('click', function (e) {
+                if (profileWrapper && !profileWrapper.contains(e.target)) {
+                    setProfilePopoverOpen(false);
+                }
+            });
+        }
+
+        // 5. Keyboard Shortcuts: Cmd+B / Ctrl+B to toggle sidebar, Cmd+K / Ctrl+K to search, Esc to close
         document.addEventListener('keydown', function (e) {
             if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
                 e.preventDefault();
@@ -586,6 +671,7 @@
                 }
             } else if (e.key === 'Escape') {
                 closeMobileDrawer();
+                setProfilePopoverOpen(false);
             }
         });
     });

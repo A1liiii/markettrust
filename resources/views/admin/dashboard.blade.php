@@ -3,6 +3,15 @@
 @section('title', 'Overview & Analitik Platform')
 
 @section('content')
+@php
+    use App\Support\AdminLabelFormatter;
+    $periodLabels = [
+        '7d' => '7 Hari',
+        '30d' => '30 Hari',
+        '90d' => '90 Hari',
+        'all' => 'Semua',
+    ];
+@endphp
 <div class="py-8 sm:py-10 px-4 sm:px-6 lg:px-8 space-y-8 max-w-7xl mx-auto">
 
     <!-- Dashboard Header & Interactive Period Filter -->
@@ -16,10 +25,10 @@
                 <span class="text-slate-500">Overview Analitik</span>
             </div>
             <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                Overview & Analitik Platform
+                Overview &amp; Analitik Platform
             </h1>
             <p class="text-xs sm:text-sm text-slate-600 mt-1">
-                Monitoring kesehatan transaksi rekber, antrean penanganan admin, volume dana escrow, dan ekosistem MarketTrust.
+                Pantau performa transaksi, antrean tindak lanjut operasional, arus dana, dan pertumbuhan ekosistem MarketTrust.
             </p>
         </div>
 
@@ -47,12 +56,12 @@
                 </svg>
                 <span>Kelola Katalog</span>
             </a>
-            <a href="{{ route('admin.transactions.index') }}" class="glass-btn-primary text-xs sm:text-sm py-2 px-3.5 flex items-center gap-1.5 shadow-sm" title="Tinjau Seluruh Transaksi Escrow">
+            <a href="{{ route('admin.transactions.index') }}" class="glass-btn-primary text-xs sm:text-sm py-2 px-3.5 flex items-center gap-1.5 shadow-sm" title="Buka Manajemen Transaksi">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                 </svg>
-                <span>Tinjau Escrow</span>
+                <span>Kelola Transaksi</span>
             </a>
         </div>
     </div>
@@ -84,7 +93,7 @@
                 </div>
                 <div class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{{ $activeEscrowTransactions }}</div>
                 <div class="text-[11px] font-semibold text-slate-600 mt-0.5 truncate">Transaksi Aktif</div>
-                <div class="text-[10px] text-slate-400 mt-0.5 truncate">Proses rekber berjalan</div>
+                <div class="text-[10px] text-slate-400 mt-0.5 truncate">Sedang berlangsung</div>
             </a>
 
             <!-- 2. Menunggu Pembayaran -->
@@ -97,7 +106,7 @@
                 </div>
                 <div class="text-xl sm:text-2xl font-black text-slate-800 tracking-tight">{{ $waitingPaymentTransactions }}</div>
                 <div class="text-[11px] font-semibold text-slate-600 mt-0.5 truncate">Menunggu Bayar</div>
-                <div class="text-[10px] text-slate-400 mt-0.5 truncate">Menanti Midtrans</div>
+                <div class="text-[10px] text-slate-400 mt-0.5 truncate">Belum dibayar pembeli</div>
             </a>
 
             <!-- 3. Menunggu Penyerahan Produk -->
@@ -110,7 +119,7 @@
                 </div>
                 <div class="text-xl sm:text-2xl font-black text-amber-600 tracking-tight">{{ $waitingDeliveryTransactions }}</div>
                 <div class="text-[11px] font-semibold text-slate-600 mt-0.5 truncate">Menunggu Serah</div>
-                <div class="text-[10px] text-slate-400 mt-0.5 truncate">Tenggat seller aktif</div>
+                <div class="text-[10px] text-slate-400 mt-0.5 truncate">Tenggat penjual aktif</div>
             </a>
 
             <!-- 4. Menunggu Konfirmasi Buyer -->
@@ -123,11 +132,11 @@
                 </div>
                 <div class="text-xl sm:text-2xl font-black text-sky-600 tracking-tight">{{ $waitingConfirmationTransactions }}</div>
                 <div class="text-[11px] font-semibold text-slate-600 mt-0.5 truncate">Menunggu Konfirmasi</div>
-                <div class="text-[10px] text-slate-400 mt-0.5 truncate">Grace auto-payout 30m</div>
+                <div class="text-[10px] text-slate-400 mt-0.5 truncate">Batas konfirmasi otomatis</div>
             </a>
 
-            <!-- 5. Menunggu Payout Manual -->
-            <a href="{{ route('admin.transactions.index') }}?status=CONFIRMED" class="glass-card p-4 border border-white/80 hover:border-emerald-300 hover:shadow-md transition group block" title="Lihat transaksi siap payout manual oleh admin">
+            <!-- 5. Menunggu Pencairan Dana -->
+            <a href="{{ route('admin.transactions.index', ['tab' => 'payout']) }}" class="glass-card p-4 border border-white/80 hover:border-emerald-300 hover:shadow-md transition group block" title="Lihat transaksi siap pencairan dana">
                 <div class="flex items-center justify-between mb-2">
                     <div class="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
@@ -135,8 +144,8 @@
                     <span class="text-[10px] text-emerald-600 font-bold group-hover:translate-x-0.5 transition-transform">&rarr;</span>
                 </div>
                 <div class="text-xl sm:text-2xl font-black text-emerald-600 tracking-tight">{{ $waitingPayoutTransactions }}</div>
-                <div class="text-[11px] font-semibold text-slate-600 mt-0.5 truncate">Siap Payout</div>
-                <div class="text-[10px] text-slate-400 mt-0.5 truncate">Perlu transfer admin</div>
+                <div class="text-[11px] font-semibold text-slate-600 mt-0.5 truncate">Siap Pencairan</div>
+                <div class="text-[10px] text-slate-400 mt-0.5 truncate">Menunggu transfer</div>
             </a>
 
             <!-- 6. Komplain Aktif -->
@@ -161,8 +170,8 @@
                     <span class="text-[10px] text-purple-600 font-bold group-hover:translate-x-0.5 transition-transform">&rarr;</span>
                 </div>
                 <div class="text-xl sm:text-2xl font-black text-purple-700 tracking-tight">{{ $failedPayoutsTransactions }}</div>
-                <div class="text-[11px] font-semibold text-slate-600 mt-0.5 truncate">Payout Gagal</div>
-                <div class="text-[10px] text-slate-400 mt-0.5 truncate">Tinjauan rekening</div>
+                <div class="text-[11px] font-semibold text-slate-600 mt-0.5 truncate">Pencairan Gagal</div>
+                <div class="text-[10px] text-slate-400 mt-0.5 truncate">Perlu peninjauan</div>
             </a>
         </div>
     </div>
@@ -175,7 +184,7 @@
             <div>
                 <div class="flex items-center gap-2">
                     <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
-                    <h2 class="text-base font-bold text-slate-900 tracking-tight">Antrean Tindakan Admin (Action Queue)</h2>
+                    <h2 class="text-base font-bold text-slate-900 tracking-tight">Antrean Tindakan Operasional</h2>
                 </div>
                 <p class="text-xs text-slate-500 mt-0.5">Daftar transaksi dan laporan mendesak yang memerlukan keputusan atau eksekusi admin</p>
             </div>
@@ -202,9 +211,9 @@
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-bold uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
-                            Payout Menunggu Transfer Admin ({{ $waitingPayoutActionList->count() }})
+                            Pencairan Menunggu Proses ({{ $waitingPayoutActionList->count() }})
                         </span>
-                        <a href="{{ route('admin.transactions.index') }}?status=CONFIRMED" class="text-[11px] text-emerald-700 font-semibold hover:underline">Kelola &rarr;</a>
+                        <a href="{{ route('admin.transactions.index', ['tab' => 'payout']) }}" class="text-[11px] text-emerald-700 font-semibold hover:underline">Kelola &rarr;</a>
                     </div>
 
                     @forelse ($waitingPayoutActionList as $tx)
@@ -215,7 +224,7 @@
                                     <span class="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-700">Dikonfirmasi</span>
                                 </div>
                                 <div class="text-[11px] text-slate-500 mt-0.5 truncate">
-                                    Seller: <strong class="text-slate-800">{{ '@' . ($tx->agreement?->seller?->username ?? 'seller') }}</strong> &bull; Net: <span class="font-bold text-slate-900">Rp {{ number_format($tx->agreement?->seller_net ?? 0, 0, ',', '.') }}</span>
+                                    Penjual: <strong class="text-slate-800">{{ '@' . ($tx->agreement?->seller?->username ?? 'penjual') }}</strong> &bull; Bersih: <span class="font-bold text-slate-900">Rp {{ number_format($tx->agreement?->seller_net ?? 0, 0, ',', '.') }}</span>
                                 </div>
                             </div>
                             <a href="{{ route('admin.transactions.index') }}?transaction_id={{ $tx->transaction_id }}" class="py-1 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition shrink-0 shadow-2xs">
@@ -232,7 +241,7 @@
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-bold uppercase tracking-wider text-rose-700 flex items-center gap-1.5">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                            Sengketa Komplain Masuk ({{ $activeComplaints->count() }})
+                            Komplain Masuk ({{ $activeComplaints->count() }})
                         </span>
                         <a href="{{ route('admin.disputes.index') }}" class="text-[11px] text-rose-700 font-semibold hover:underline">Tinjau &rarr;</a>
                     </div>
@@ -242,14 +251,14 @@
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center gap-2">
                                     <span class="font-bold text-slate-900">#CMP-{{ $c->complaint_id }}</span>
-                                    <span class="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-700">{{ $c->status }}</span>
+                                    <span class="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-700">{{ AdminLabelFormatter::complaintStatus($c->status) }}</span>
                                 </div>
                                 <div class="text-[11px] text-slate-500 mt-0.5 truncate">
                                     Pelapor: <strong class="text-slate-800">{{ '@' . ($c->raisedBy?->username ?? 'user') }}</strong> &bull; Alasan: "{{ Str::limit($c->reason, 30) }}"
                                 </div>
                             </div>
-                            <a href="{{ route('admin.disputes.index') }}?complaint_id={{ $c->complaint_id }}" class="py-1 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] transition shrink-0 shadow-2xs">
-                                Investigasi &rarr;
+                            <a href="{{ route('admin.disputes.show', $c) }}" class="py-1 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] transition shrink-0 shadow-2xs">
+                                Tinjau &rarr;
                             </a>
                         </div>
                     @empty
@@ -263,7 +272,7 @@
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-bold uppercase tracking-wider text-amber-700 flex items-center gap-1.5">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                Peringatan Tenggat Waktu Berjalan (Countdown Timers)
+                                Peringatan Batas Waktu Berjalan
                             </span>
                             <span class="text-[11px] text-slate-400 font-medium">Batas Waktu Transaksi</span>
                         </div>
@@ -283,7 +292,7 @@
                                             </span>
                                         </div>
                                         <div class="text-[11px] text-slate-500 mt-0.5 truncate">
-                                            Seller: <strong class="text-slate-800">{{ '@' . ($tx->agreement?->seller?->username ?? 'seller') }}</strong> wajib serahkan produk
+                                            Penjual: <strong class="text-slate-800">{{ '@' . ($tx->agreement?->seller?->username ?? 'penjual') }}</strong> wajib menyerahkan produk
                                         </div>
                                     </div>
                                     <a href="{{ route('admin.transactions.index') }}?transaction_id={{ $tx->transaction_id }}" class="text-xs text-indigo-600 hover:underline font-semibold shrink-0">
@@ -302,11 +311,11 @@
                                         <div class="flex items-center gap-2">
                                             <span class="font-bold text-slate-900">#TRX-{{ $tx->transaction_id }}</span>
                                             <span class="text-[10px] font-semibold px-1.5 py-0.2 rounded-full {{ $isExpired ? 'bg-purple-100 text-purple-700' : ($diffMinutes < 60 ? 'bg-amber-100 text-amber-700' : 'bg-sky-100 text-sky-800') }}">
-                                                {{ $isExpired ? 'Siap Auto-Payout (Grace Period)' : 'Konfirmasi Sisa ' . ($diffMinutes < 60 ? $diffMinutes . ' Mnt' : round($diffMinutes/60, 1) . ' Jam') }}
+                                                {{ $isExpired ? 'Siap Konfirmasi Otomatis' : 'Konfirmasi Sisa ' . ($diffMinutes < 60 ? $diffMinutes . ' Mnt' : round($diffMinutes/60, 1) . ' Jam') }}
                                             </span>
                                         </div>
                                         <div class="text-[11px] text-slate-500 mt-0.5 truncate">
-                                            Buyer: <strong class="text-slate-800">{{ '@' . ($tx->agreement?->buyer?->username ?? 'buyer') }}</strong> sedang meninjau pesanan
+                                            Pembeli: <strong class="text-slate-800">{{ '@' . ($tx->agreement?->buyer?->username ?? 'pembeli') }}</strong> sedang meninjau pesanan
                                         </div>
                                     </div>
                                     <a href="{{ route('admin.transactions.index') }}?transaction_id={{ $tx->transaction_id }}" class="text-xs text-indigo-600 hover:underline font-semibold shrink-0">
@@ -334,7 +343,7 @@
                 <p class="text-[11px] text-slate-400">Pemisahan transparan antara dana titipan rekening bersama dan pendapatan operasional</p>
             </div>
             <span class="text-[11px] text-slate-500 font-medium bg-white/60 py-1 px-2.5 rounded-lg border border-slate-200/60 shadow-2xs">
-                Audited Escrow Ledger
+                Ringkasan Dana Transaksi
             </span>
         </div>
 
@@ -342,7 +351,7 @@
             <!-- 1. Gross Volume Escrow -->
             <div class="glass-card p-5 sm:p-6 border border-white/80 shadow-xs relative overflow-hidden">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-slate-500">Gross Escrow Volume</span>
+                    <span class="text-xs font-semibold text-slate-500">Total Volume Transaksi (GMV)</span>
                     <div class="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center font-bold">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     </div>
@@ -378,7 +387,7 @@
             <!-- 3. Escrow Aktif (Berjalan) -->
             <div class="glass-card p-5 sm:p-6 border border-white/80 shadow-xs relative overflow-hidden">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-slate-500">Escrow Aktif (Berjalan)</span>
+                    <span class="text-xs font-semibold text-slate-500">Dana Transaksi Berjalan</span>
                     <div class="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                     </div>
@@ -396,7 +405,7 @@
             <!-- 4. Payout Menunggu vs Payout Selesai -->
             <div class="glass-card p-5 sm:p-6 border border-white/80 shadow-xs relative overflow-hidden">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-slate-500">Payout Siap Transfer</span>
+                    <span class="text-xs font-semibold text-slate-500">Dana Siap Dicairkan</span>
                     <div class="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-600 flex items-center justify-center font-bold">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                     </div>
@@ -416,7 +425,7 @@
         <div class="mt-3 p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-indigo-500/5 to-transparent border border-amber-200/60 text-xs text-amber-900 flex items-start gap-2.5">
             <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             <div class="leading-relaxed">
-                <strong>Prinsip Integritas Escrow MarketTrust:</strong> Dana yang berada di dalam status Escrow Aktif (Rp {{ number_format($activeEscrowVolume, 0, ',', '.') }}) adalah <em>dana amanah titipan pihak bertransaksi</em> yang tersimpan di rekening escrow penampung Midtrans dan secara sistematis dipisahkan dari Pendapatan Fee Platform (Rp {{ number_format($totalFeeRevenue, 0, ',', '.') }}). Dana baru dicairkan ke seller setelah buyer mengonfirmasi penerimaan produk atau melalui auto-payout resmi.
+                <strong>Kebijakan Pemisahan Dana MarketTrust:</strong> Dana transaksi aktif (Rp {{ number_format($activeEscrowVolume, 0, ',', '.') }}) merupakan dana titipan pihak bertransaksi yang terpisah sepenuhnya dari pendapatan biaya layanan platform (Rp {{ number_format($totalFeeRevenue, 0, ',', '.') }}). Dana hanya dicairkan kepada penjual setelah pembeli mengonfirmasi penerimaan atau batas konfirmasi otomatis berakhir.
             </div>
         </div>
     </div>
@@ -434,7 +443,7 @@
             </div>
             <div class="flex items-center gap-1.5 text-xs text-slate-500">
                 <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span>Data Mode: <strong id="current-period-label" class="text-indigo-600 uppercase">{{ $currentPeriod }}</strong></span>
+                <span>Periode: <strong id="current-period-label" class="text-indigo-600">{{ $periodLabels[$currentPeriod] ?? '30 Hari' }}</strong></span>
             </div>
         </div>
 
@@ -442,7 +451,7 @@
         <div class="glass-card p-6 border border-white/80 shadow-sm space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200/60">
                 <div>
-                    <h3 class="text-sm font-bold text-slate-900 tracking-tight">1. Tren Transaksi & Gross Escrow Volume (GMV)</h3>
+                    <h3 class="text-sm font-bold text-slate-900 tracking-tight">1. Tren Transaksi &amp; Volume Nilai (GMV)</h3>
                     <p class="text-xs text-slate-500 mt-0.5">Frekuensi transaksi harian (axis kiri) dan total nominal perputaran Rupiah (axis kanan)</p>
                 </div>
                 <div class="flex items-center gap-3 text-xs">
@@ -471,7 +480,7 @@
                     </div>
                 </div>
                 <div id="donut-legend-summary" class="text-center text-[11px] text-slate-500 pt-2 border-t border-slate-100">
-                    Total Transaksi Periode Ini: <strong class="text-slate-900">{{ array_sum($analyticsData['statusComposition']['data']) }}</strong>
+                    Total Transaksi Periode Ini: <strong class="text-slate-900">{{ $analyticsData !== null ? array_sum($analyticsData['statusComposition']['data']) : 'Memuat...' }}</strong>
                 </div>
             </div>
 
@@ -479,11 +488,11 @@
             <div class="lg:col-span-7 glass-card p-6 border border-white/80 shadow-sm space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-200/60">
                     <div>
-                        <h3 class="text-sm font-bold text-slate-900 tracking-tight">3. Performa Transaksi (Outcome Ratios)</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">Rasio kesuksesan transaksi selesai vs dibatalkan vs sengketa</p>
+                        <h3 class="text-sm font-bold text-slate-900 tracking-tight">3. Performa Penyelesaian Transaksi</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Perbandingan transaksi selesai, dibatalkan, dan dalam komplain</p>
                     </div>
                     <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                        Success Rate: {{ $successRate }}%
+                        Tingkat Keberhasilan: {{ $successRate }}%
                     </span>
                 </div>
                 <div class="h-60 sm:h-64 w-full relative">
@@ -498,11 +507,11 @@
             <div class="glass-card p-6 border border-white/80 shadow-sm space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-200/60">
                     <div>
-                        <h3 class="text-sm font-bold text-slate-900 tracking-tight">4. Tren Komplain & Resolusi Sengketa</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">Perbandingan komplain baru masuk vs komplain yang berhasil diputuskan</p>
+                        <h3 class="text-sm font-bold text-slate-900 tracking-tight">4. Tren Komplain &amp; Penyelesaian</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Perbandingan komplain masuk dan komplain yang telah diputuskan</p>
                     </div>
                     <span class="text-xs font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
-                        {{ $openComplaints }} Sengketa Open
+                        {{ $openComplaints }} Komplain Aktif
                     </span>
                 </div>
                 <div class="h-56 sm:h-60 w-full relative">
@@ -514,8 +523,8 @@
             <div class="glass-card p-6 border border-white/80 shadow-sm space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-200/60">
                     <div>
-                        <h3 class="text-sm font-bold text-slate-900 tracking-tight">5. Distribusi Status Payout Seller</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">Monitoring transfer manual payout yang berhasil, menunggu, atau gagal</p>
+                        <h3 class="text-sm font-bold text-slate-900 tracking-tight">5. Distribusi Status Pencairan Dana</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Pemantauan pencairan dana penjual yang berhasil, menunggu, atau terkendala</p>
                     </div>
                     <span class="text-xs font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200">
                         Siap: {{ $waitingPayoutTransactions }}
@@ -537,8 +546,8 @@
         <div class="lg:col-span-8 glass-card p-6 border border-white/80 shadow-sm space-y-5">
             <div class="flex items-center justify-between pb-4 border-b border-slate-200/60">
                 <div>
-                    <h3 class="text-base font-bold text-slate-900 tracking-tight">Distribusi Status Escrow Transaksi</h3>
-                    <p class="text-xs text-slate-500 mt-0.5">Pemantauan siklus hidup kesepakatan buyer-seller di sistem</p>
+                    <h3 class="text-base font-bold text-slate-900 tracking-tight">Ringkasan Transaksi Terbaru</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Pemantauan status transaksi terbaru antara pembeli dan penjual</p>
                 </div>
                 <span class="glass-badge glass-badge-neutral text-xs">
                     {{ $totalTransactions }} Transaksi
@@ -548,13 +557,13 @@
             <!-- Transaksi Terbaru Table -->
             <div class="pt-1">
                 <div class="flex items-center justify-between mb-3">
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">Transaksi Terbaru</h4>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">Daftar Terbaru</h4>
                     <a href="{{ route('admin.transactions.index') }}" class="text-xs text-indigo-600 hover:underline font-semibold">Lihat Semua &rarr;</a>
                 </div>
 
                 @if ($recentTransactions->isEmpty())
                     <div class="p-6 text-center rounded-xl bg-white/40 border border-dashed border-slate-200 text-xs text-slate-500">
-                        Belum ada data transaksi tersimpan di database.
+                        Belum ada transaksi yang tercatat.
                     </div>
                 @else
                     <div class="overflow-x-auto">
@@ -563,19 +572,19 @@
                                 <tr class="text-slate-400 border-b border-slate-200/60 pb-2">
                                     <th class="py-2 font-medium">ID Transaksi</th>
                                     <th class="py-2 font-medium">Pihak Terlibat</th>
-                                    <th class="py-2 font-medium">Item & Penawaran</th>
+                                    <th class="py-2 font-medium">Item &amp; Penawaran</th>
                                     <th class="py-2 font-medium">Nominal Total</th>
-                                    <th class="py-2 font-medium">Status Escrow</th>
+                                    <th class="py-2 font-medium">Status</th>
                                     <th class="py-2 font-medium text-right">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
                                 @foreach ($recentTransactions as $tx)
                                     <tr>
-                                        <td class="py-2.5 font-bold text-slate-900">#TRX-{{ $tx->transaction_id }}</td>
+                                        <td class="py-2.5 font-bold text-slate-900">#TX-{{ $tx->transaction_id }}</td>
                                         <td class="py-2.5 text-slate-600">
-                                            <span class="block text-slate-900 font-semibold">{{ '@' . ($tx->agreement?->buyer?->username ?? 'buyer') }} (B)</span>
-                                            <span class="block text-[10px] text-slate-400">{{ '@' . ($tx->agreement?->seller?->username ?? 'seller') }} (S)</span>
+                                            <span class="block text-slate-900 font-semibold">{{ '@' . ($tx->agreement?->buyer?->username ?? 'pembeli') }} (Pembeli)</span>
+                                            <span class="block text-[10px] text-slate-400">{{ '@' . ($tx->agreement?->seller?->username ?? 'penjual') }} (Penjual)</span>
                                         </td>
                                         <td class="py-2.5 text-slate-700 max-w-[180px] truncate">
                                             {{ $tx->agreement?->item_title ?? $tx->listing?->title ?? 'Item Kesepakatan' }}
@@ -584,17 +593,12 @@
                                             Rp {{ number_format($tx->agreement?->buyer_total ?? 0, 0, ',', '.') }}
                                         </td>
                                         <td class="py-2.5">
-                                            <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold
-                                                {{ $tx->status->value === 'COMPLETED' ? 'bg-emerald-100 text-emerald-800' : '' }}
-                                                {{ in_array($tx->status->value, ['PAID', 'DELIVERED', 'CONFIRMED']) ? 'bg-amber-100 text-amber-800' : '' }}
-                                                {{ $tx->status->value === 'DISPUTED' ? 'bg-rose-100 text-rose-800' : '' }}
-                                                {{ !in_array($tx->status->value, ['COMPLETED', 'PAID', 'DELIVERED', 'CONFIRMED', 'DISPUTED']) ? 'bg-slate-100 text-slate-700' : '' }}
-                                            ">
-                                                {{ $tx->status->value }}
+                                            <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border {{ $tx->status->badgeClass() }}">
+                                                {{ $tx->status->label() }}
                                             </span>
                                         </td>
                                         <td class="py-2.5 text-right">
-                                            <a href="{{ route('admin.transactions.index') }}?transaction_id={{ $tx->transaction_id }}" class="text-indigo-600 hover:underline font-semibold text-[11px]">
+                                            <a href="{{ route('admin.transactions.index', ['tab' => 'all', 'transaction_id' => $tx->transaction_id]) }}" class="text-indigo-600 hover:underline font-semibold text-[11px]">
                                                 Detail &rarr;
                                             </a>
                                         </td>
@@ -614,9 +618,9 @@
                 <div class="flex items-center justify-between pb-3 border-b border-slate-200/60">
                     <div class="flex items-center gap-2">
                         <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
-                        <h3 class="text-sm font-bold text-slate-900">Aktivitas Terkini (Live Stream)</h3>
+                        <h3 class="text-sm font-bold text-slate-900">Aktivitas Transaksi Terkini</h3>
                     </div>
-                    <span class="text-[10px] text-slate-400">Audit Log</span>
+                    <a href="{{ route('admin.audit-logs.index') }}" class="text-[10px] text-indigo-600 hover:underline font-semibold">Audit Log &rarr;</a>
                 </div>
 
                 @if ($recentStatusHistories->isEmpty())
@@ -630,15 +634,15 @@
                                 </div>
                                 <div class="min-w-0 flex-1">
                                     <div class="flex items-center justify-between gap-1">
-                                        <a href="{{ route('admin.transactions.index') }}?transaction_id={{ $history->transaction_id }}" class="font-bold text-slate-900 hover:text-indigo-600 transition truncate">
-                                            #TRX-{{ $history->transaction_id }}
+                                        <a href="{{ route('admin.transactions.index', ['tab' => 'all', 'transaction_id' => $history->transaction_id]) }}" class="font-bold text-slate-900 hover:text-indigo-600 transition truncate">
+                                            #TX-{{ $history->transaction_id }}
                                         </a>
                                         <span class="text-[10px] text-slate-400 shrink-0">
                                             {{ $history->changed_at ? $history->changed_at->diffForHumans() : 'baru saja' }}
                                         </span>
                                     </div>
                                     <p class="text-[11px] text-slate-600 mt-0.5 leading-snug">
-                                        Status beralih: <strong class="text-indigo-700">{{ $history->to_status }}</strong>
+                                        Status berubah ke: <strong class="text-indigo-700">{{ AdminLabelFormatter::transactionStatus($history->to_status) }}</strong>
                                     </p>
                                     @if ($history->note)
                                         <p class="text-[10px] text-slate-400 italic mt-0.5 truncate">{{ $history->note }}</p>
@@ -665,7 +669,7 @@
                             <div class="flex items-center justify-between text-xs">
                                 <div class="min-w-0 flex-1 pr-2">
                                     <span class="block font-semibold text-slate-900 truncate">{{ $listing->title }}</span>
-                                    <span class="text-[10px] text-slate-500">Seller: {{ '@' . ($listing->seller?->username ?? 'seller') }}</span>
+                                    <span class="text-[10px] text-slate-500">Penjual: {{ '@' . ($listing->seller?->username ?? 'penjual') }}</span>
                                 </div>
                                 <span class="font-bold text-slate-900 shrink-0">
                                     Rp {{ number_format($listing->price, 0, ',', '.') }}
@@ -727,7 +731,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         yAxisID: 'y'
                     },
                     {
-                        label: 'Gross Escrow Volume (Rp)',
+                        label: 'Volume Transaksi (Rp)',
                         data: trendData.gmv,
                         borderColor: '#10b981',
                         backgroundColor: 'rgba(16, 185, 129, 0.06)',
@@ -949,7 +953,25 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    renderAllCharts(initialData);
+    async function loadAnalytics(period) {
+        try {
+            const response = await fetch(`{{ route('admin.dashboard.analytics') }}?period=${encodeURIComponent(period)}`, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            if (response.ok) {
+                const freshData = await response.json();
+                renderAllCharts(freshData);
+            }
+        } catch (err) {
+            console.error('Gagal mengambil data analitik:', err);
+        }
+    }
+
+    if (initialData) {
+        renderAllCharts(initialData);
+    } else {
+        loadAnalytics(@json($currentPeriod));
+    }
 
     // Interactive Period Filter Switching (7d, 30d, 90d, all)
     const periodButtons = document.querySelectorAll('.period-btn');
@@ -967,19 +989,10 @@ document.addEventListener('DOMContentLoaded', function () {
             this.classList.add('bg-indigo-600', 'text-white', 'shadow-xs');
             this.classList.remove('hover:text-slate-900', 'hover:bg-white');
 
-            if (periodLabel) periodLabel.textContent = period;
+            const periodDisplayMap = { '7d': '7 Hari', '30d': '30 Hari', '90d': '90 Hari', 'all': 'Semua' };
+            if (periodLabel) periodLabel.textContent = periodDisplayMap[period] || period;
 
-            try {
-                const response = await fetch(`{{ route('admin.dashboard.analytics') }}?period=${period}`, {
-                    headers: { 'Accept': 'application/json' }
-                });
-                if (response.ok) {
-                    const freshData = await response.json();
-                    renderAllCharts(freshData);
-                }
-            } catch (err) {
-                console.error('Gagal mengambil data analitik:', err);
-            }
+            await loadAnalytics(period);
         });
     });
 });

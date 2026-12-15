@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\AdminLabelFormatter;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -47,5 +48,20 @@ class TransactionDeadlineEvent extends Model
     public function grantedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'granted_by', 'user_id');
+    }
+
+    /**
+     * Label formal Bahasa Indonesia untuk tipe peristiwa batas waktu.
+     */
+    public function eventTypeLabel(): string
+    {
+        return match (strtoupper((string) $this->event_type)) {
+            'SELLER_COMPLAINT_RESPONSE_DUE' => 'Batas Waktu Tanggapan Penjual',
+            'ADMIN_DISPUTE_DECISION_DUE' => 'Batas Waktu Keputusan Admin',
+            'DELIVERY_EXTENSION' => 'Perpanjangan Batas Pengiriman',
+            'AUTO_CONFIRMED' => 'Konfirmasi Otomatis Sistem',
+            'CONFIRMATION_GRACE_PERIOD' => 'Masa Tenggang Konfirmasi Pembeli',
+            default => AdminLabelFormatter::humanizeCode($this->event_type),
+        };
     }
 }

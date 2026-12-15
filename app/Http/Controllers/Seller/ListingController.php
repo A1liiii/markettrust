@@ -8,6 +8,7 @@ use App\Http\Requests\Seller\StoreListingRequest;
 use App\Http\Requests\Seller\UpdateListingRequest;
 use App\Models\Listing;
 use App\Models\ProductCategory;
+use App\Services\CatalogCacheService;
 use App\Services\SupabaseStorageService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ class ListingController extends Controller
 {
     public function __construct(
         protected SupabaseStorageService $storageService,
+        protected CatalogCacheService $catalogCache,
     ) {}
 
     /**
@@ -30,11 +32,17 @@ class ListingController extends Controller
     {
         $sellerId = $request->user()->user_id;
 
-        // Metrik Ringkasan Khusus Seller ini
-        $totalListings = Listing::where('seller_id', $sellerId)->count();
-        $activeListings = Listing::where('seller_id', $sellerId)->where('status', 'ACTIVE')->count();
-        $draftListings = Listing::where('seller_id', $sellerId)->where('status', 'DRAFT')->count();
-        $closedListings = Listing::where('seller_id', $sellerId)->where('status', 'CLOSED')->count();
+        // Metrik Ringkasan Khusus Seller ini (1 query GROUP BY)
+        $statusCounts = Listing::query()
+            ->where('seller_id', $sellerId)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $activeListings = (int) ($statusCounts['ACTIVE'] ?? 0);
+        $draftListings = (int) ($statusCounts['DRAFT'] ?? 0);
+        $closedListings = (int) ($statusCounts['CLOSED'] ?? 0);
+        $totalListings = $activeListings + $draftListings + $closedListings;
 
         // Query listing dengan filter
         $query = Listing::with(['variant.product.category'])
@@ -69,15 +77,7 @@ class ListingController extends Controller
     {
         Gate::authorize('create', Listing::class);
 
-        // Ambil kategori beserta produk dan varian yang semuanya aktif
-        $categories = ProductCategory::with(['products' => function ($pq) {
-            $pq->where('is_active', true)->with(['variants' => function ($vq) {
-                $vq->where('is_active', true)->orderBy('variant_name');
-            }])->orderBy('product_name');
-        }])
-            ->where('is_active', true)
-            ->orderBy('category_name')
-            ->get();
+        $categories = $this->catalogCache->activeCategoryTree();
 
         $submissionToken = (string) Str::uuid();
 
@@ -148,6 +148,7 @@ class ListingController extends Controller
             $data['image_urls'] = ! empty($newUploadedUrls) ? array_values($newUploadedUrls) : null;
 
             Listing::create($data);
+            $this->catalogCache->forgetUserHasListings($sellerId);
 
             if ($token) {
                 Cache::put($tokenCacheKey, true, now()->addMinutes(5));
