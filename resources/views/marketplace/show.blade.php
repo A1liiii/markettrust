@@ -59,9 +59,16 @@
                     >
                 @endif
 
-                <span class="absolute top-3 left-3 glass-badge glass-badge-primary">
-                    {{ $listing->variant?->product?->product_name ?? 'Produk Digital' }}
-                </span>
+                <div class="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center gap-1.5 pointer-events-none" data-cy="hero-badges">
+                    @if ($listing->variant?->product?->category?->category_name)
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-white/95 text-indigo-700 text-xs font-bold shadow-md border border-indigo-200/80 backdrop-blur-sm" data-cy="hero-category-badge">
+                            {{ $listing->variant->product->category->category_name }}
+                        </span>
+                    @endif
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-white/95 text-slate-800 text-xs font-semibold shadow-md border border-slate-200/80 backdrop-blur-sm" data-cy="hero-product-badge">
+                        {{ $listing->variant?->product?->product_name ?? 'Produk Digital' }}
+                    </span>
+                </div>
             </div>
 
             <!-- Thumbnails Strip (if multiple images) -->
@@ -88,12 +95,14 @@
             <div class="lg:col-span-8 space-y-6">
                 <div class="glass-card p-6 sm:p-8 space-y-6 border border-white/80 shadow-sm" id="card-detail-produk">
                     <div>
-                        <div class="flex items-center gap-2 mb-2">
-                            <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">
-                                {{ $listing->variant?->product?->category?->category_name }}
-                            </span>
-                            <span class="text-slate-300">&bull;</span>
-                            <span class="text-xs font-medium text-slate-500">
+                        <div class="flex flex-wrap items-center gap-2 mb-2.5">
+                            @if ($listing->variant?->product?->category?->category_name)
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[11px] font-bold uppercase tracking-wider" data-cy="detail-category-badge">
+                                    {{ $listing->variant->product->category->category_name }}
+                                </span>
+                                <span class="text-slate-400" aria-hidden="true">&bull;</span>
+                            @endif
+                            <span class="text-xs font-semibold text-slate-700" data-cy="detail-product-label">
                                 {{ $listing->variant?->product?->product_name }}
                             </span>
                         </div>

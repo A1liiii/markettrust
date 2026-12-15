@@ -111,7 +111,7 @@
                             <button
                                 type="button"
                                 id="btn-toggle-produk-filter"
-                                class="inline-flex items-center justify-between gap-2 w-full sm:w-auto min-w-[240px] px-4 py-2 rounded-xl bg-white/90 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800 hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition shadow-2xs text-left"
+                                class="inline-flex items-center justify-between gap-2 min-w-0 flex-1 sm:flex-none sm:w-auto sm:min-w-[240px] px-4 py-2 rounded-xl bg-white/90 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-800 hover:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition shadow-2xs text-left"
                                 data-cy="btn-filter-produk"
                                 aria-expanded="false"
                             >
@@ -264,8 +264,8 @@
                     </div>
 
                     <!-- Pengurutan & Aksi Reset -->
-                    <div class="flex items-center gap-2 self-end sm:self-auto shrink-0">
-                        <div class="relative min-w-[150px]">
+                    <div class="flex items-center gap-2 w-full sm:w-auto self-stretch sm:self-auto shrink-0">
+                        <div class="relative flex-1 sm:flex-none sm:min-w-[150px]">
                             <select
                                 name="sort"
                                 id="filter-sort"
@@ -332,8 +332,8 @@
                                 @endif
 
                                 <!-- Category & Delivery Badge Overlays -->
-                                <div class="absolute top-2 left-2 z-10 flex flex-wrap gap-1">
-                                    <span class="px-2 py-0.5 rounded-md bg-white/90 backdrop-blur-sm text-[10px] font-bold text-indigo-700 shadow-2xs border border-white/60">
+                                <div class="absolute top-2 left-2 right-2 z-10 flex flex-wrap gap-1 pointer-events-none">
+                                    <span class="px-2 py-0.5 rounded-md bg-white/95 backdrop-blur-sm text-[11px] font-bold text-indigo-700 shadow-sm border border-indigo-200/80" data-cy="card-category-badge">
                                         {{ $listing->variant?->product?->category?->category_name ?? 'Item' }}
                                     </span>
                                 </div>
@@ -351,10 +351,10 @@
                             <!-- Body Content -->
                             <div class="p-3.5 flex-1 flex flex-col justify-between space-y-2.5">
                                 <div>
-                                    <div class="text-[11px] font-medium text-slate-500 mb-0.5 flex items-center gap-1">
+                                    <div class="text-[11px] font-medium text-slate-600 mb-0.5 flex items-center gap-1">
                                         <span class="truncate max-w-[120px]">{{ $listing->variant?->product?->product_name }}</span>
-                                        <span>&bull;</span>
-                                        <span class="text-indigo-600 font-semibold truncate max-w-[100px]">{{ $listing->variant?->variant_name }}</span>
+                                        <span class="text-slate-400" aria-hidden="true">&bull;</span>
+                                        <span class="text-indigo-700 font-semibold truncate max-w-[100px]">{{ $listing->variant?->variant_name }}</span>
                                     </div>
                                     <h3 class="font-bold text-slate-900 text-sm leading-snug line-clamp-2 group-hover:text-indigo-600 transition-colors" data-cy="listing-card-title-{{ $listing->listing_id }}">
                                         {{ $listing->title }}
@@ -398,13 +398,6 @@
                         </a>
                     @endforeach
                 </div>
-
-                <!-- Pagination Mengambang di Tengah Bawah -->
-                @if ($listings->hasPages())
-                    <div class="fixed bottom-5 left-1/2 -translate-x-1/2 z-30 pointer-events-auto shadow-2xl rounded-2xl glass-panel p-1.5 border border-white/80 backdrop-blur-xl bg-white/95" data-cy="marketplace-pagination">
-                        {{ $listings->links('vendor.pagination.tailwind') }}
-                    </div>
-                @endif
             @else
                 <!-- Empty State -->
                 <div class="glass-card p-10 text-center max-w-xl mx-auto border border-white/80" data-cy="marketplace-empty-state">
@@ -429,6 +422,16 @@
 
     </div>
 </div>
+
+<!-- Pagination Mengambang di Tengah Bawah (Gaya Forum, Mengikuti Scroll Viewport & Bebas Tabrakan Chat Bubble) -->
+@if ($listings->isNotEmpty() && $listings->hasPages())
+    <div
+        class="fixed bottom-5 left-1/2 -translate-x-1/2 z-30 pointer-events-auto shadow-2xl rounded-2xl backdrop-blur-xl bg-white/95 p-1 border border-white/90 w-fit overflow-x-auto @auth max-w-[calc(100vw-10.5rem)] sm:max-w-[calc(100vw-11rem)] md:max-w-[calc(100vw-13rem)] @else max-w-[calc(100vw-2rem)] @endauth"
+        data-cy="marketplace-pagination"
+    >
+        {{ $listings->links('vendor.pagination.tailwind') }}
+    </div>
+@endif
 
 <script>
 let activeCatId = null;

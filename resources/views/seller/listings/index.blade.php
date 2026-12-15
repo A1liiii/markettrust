@@ -3,7 +3,7 @@
 @section('title', 'Daftar Penawaran Listing - MarketTrust')
 
 @section('content')
-<div class="py-8 sm:py-12">
+<div class="py-8 pb-24 sm:py-12 sm:pb-28">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
         <!-- Breadcrumb & Header -->
@@ -202,12 +202,17 @@
                         </tbody>
                     </table>
                 </div>
-
-                <div class="p-4 border-t border-slate-100">
-                    {{ $listings->links() }}
-                </div>
             @endif
         </div>
     </div>
 </div>
+
+@if ($listings->isNotEmpty() && $listings->hasPages())
+    <div
+        class="fixed bottom-5 left-1/2 -translate-x-1/2 z-30 pointer-events-auto shadow-2xl rounded-2xl backdrop-blur-xl bg-white/95 p-1 border border-white/90 w-fit overflow-x-auto max-w-[calc(100vw-10.5rem)] sm:max-w-[calc(100vw-11rem)] md:max-w-[calc(100vw-13rem)]"
+        data-cy="seller-listings-pagination"
+    >
+        {{ $listings->links('vendor.pagination.tailwind') }}
+    </div>
+@endif
 @endsection
