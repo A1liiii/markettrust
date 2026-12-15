@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminDisputeController;
 use App\Http\Controllers\Admin\AdminModuleController;
 use App\Http\Controllers\Admin\AdminSettlementController;
+use App\Http\Controllers\Admin\AdminTransactionExportController;
 use App\Http\Controllers\Admin\AdminUserModerationController;
 use App\Http\Controllers\Admin\CatalogController;
 use App\Http\Controllers\AgreementController;
@@ -81,8 +82,9 @@ Route::middleware(['auth', 'active_account'])->group(function () {
     Route::get('/profile/edit', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
 
-    // Preview Kalkulasi Fee
+    // Preview Kalkulasi Fee & Katalog Varian JSON (Lazy-Load)
     Route::post('/fee/preview', [FeePreviewController::class, 'preview'])->name('fee.preview');
+    Route::get('/catalog/variants', [MarketplaceController::class, 'activeVariantsJson'])->name('catalog.variants.json');
 
     // Direct Messaging (DM)
     Route::get('/conversations', [ConversationController::class, 'index'])->name('conversations.index');
@@ -147,18 +149,25 @@ Route::middleware(['auth', 'active_account', 'admin'])->prefix('admin')->name('a
         Route::post('/categories', [CatalogController::class, 'storeCategory'])->name('categories.store');
         Route::put('/categories/{category}', [CatalogController::class, 'updateCategory'])->name('categories.update');
         Route::patch('/categories/{category}/toggle', [CatalogController::class, 'toggleCategoryStatus'])->name('categories.toggle');
+        Route::delete('/categories/{category}', [CatalogController::class, 'destroyCategory'])->name('categories.destroy');
 
         Route::post('/products', [CatalogController::class, 'storeProduct'])->name('products.store');
         Route::put('/products/{product}', [CatalogController::class, 'updateProduct'])->name('products.update');
         Route::patch('/products/{product}/toggle', [CatalogController::class, 'toggleProductStatus'])->name('products.toggle');
+        Route::delete('/products/{product}', [CatalogController::class, 'destroyProduct'])->name('products.destroy');
 
         Route::post('/variants', [CatalogController::class, 'storeVariant'])->name('variants.store');
         Route::put('/variants/{variant}', [CatalogController::class, 'updateVariant'])->name('variants.update');
         Route::patch('/variants/{variant}/toggle', [CatalogController::class, 'toggleVariantStatus'])->name('variants.toggle');
+        Route::delete('/variants/{variant}', [CatalogController::class, 'destroyVariant'])->name('variants.destroy');
     });
 
-    // Modul Lanjutan Administrator: Transaksi, Pembatalan, Sengketa, dan Pengguna/Moderasi
+    // Modul Lanjutan Administrator: Transaksi, Ekspor Data, Pembatalan, Sengketa, dan Pengguna/Moderasi
     Route::get('/transactions', [AdminModuleController::class, 'transactions'])->name('transactions.index');
+    Route::post('/transactions/exports', [AdminTransactionExportController::class, 'store'])->name('transactions.exports.store');
+    Route::get('/transactions/exports/status', [AdminTransactionExportController::class, 'status'])->name('transactions.exports.status');
+    Route::get('/transactions/exports/{export}/download', [AdminTransactionExportController::class, 'download'])->whereNumber('export')->name('transactions.exports.download');
+    Route::delete('/transactions/exports/{export}', [AdminTransactionExportController::class, 'destroy'])->whereNumber('export')->name('transactions.exports.destroy');
     Route::post('/cancellations/{cancellation}/review', [AdminCancellationController::class, 'review'])->name('cancellations.review');
     Route::post('/transactions/{transaction}/settlement/payout', [AdminSettlementController::class, 'recordPayout'])->name('settlements.payout');
     Route::post('/transactions/{transaction}/settlement/sync-destination', [AdminSettlementController::class, 'syncDestination'])->name('settlements.sync-destination');
@@ -177,6 +186,8 @@ Route::middleware(['auth', 'active_account', 'admin'])->prefix('admin')->name('a
     Route::post('/users/reports/{report}/review', [AdminUserModerationController::class, 'review'])->name('users.reports.review');
     Route::post('/users/reports/{report}/dismiss', [AdminUserModerationController::class, 'dismiss'])->name('users.reports.dismiss');
     Route::post('/users/reports/{report}/resolve', [AdminUserModerationController::class, 'resolve'])->name('users.reports.resolve');
+    Route::get('/users/{user}', [AdminUserModerationController::class, 'showUser'])->whereNumber('user')->name('users.show');
+    Route::patch('/users/{user}/status', [AdminUserModerationController::class, 'updateUserStatus'])->whereNumber('user')->name('users.status.update');
     Route::get('/audit-logs', [AdminModuleController::class, 'auditLogs'])->name('audit-logs.index');
 });
 

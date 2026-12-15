@@ -9,6 +9,7 @@ use App\Models\Listing;
 use App\Models\Message;
 use App\Models\ProductVariant;
 use App\Models\User;
+use App\Services\CatalogCacheService;
 use App\Services\ConversationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -22,6 +23,7 @@ class ConversationController extends Controller
 {
     public function __construct(
         protected ConversationService $conversationService,
+        protected CatalogCacheService $catalogCache,
     ) {}
 
     /**
@@ -443,11 +445,7 @@ class ConversationController extends Controller
             ]);
         }
 
-        $availableVariants = ProductVariant::with(['product.category'])
-            ->where('is_active', true)
-            ->whereHas('product', fn ($q) => $q->where('is_active', true))
-            ->orderBy('variant_name', 'asc')
-            ->get();
+        $availableVariants = $this->catalogCache->activeVariantsWithProduct();
 
         return view('conversations.show', [
             'conversation' => $conversation,

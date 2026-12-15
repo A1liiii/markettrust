@@ -15,7 +15,7 @@
                 </p>
             </div>
             <div class="text-right">
-                <span class="block text-[10px] uppercase font-bold text-slate-400">Total Sisa OPEN</span>
+                <span class="block text-[10px] uppercase font-bold text-slate-400">Total Sisa Kewajiban</span>
                 <span class="text-lg font-extrabold {{ $totalOpenRemaining > 0 ? 'text-rose-600' : 'text-emerald-600' }}" data-cy="ledger-total-open">
                     Rp {{ number_format($totalOpenRemaining, 0, ',', '.') }}
                 </span>
@@ -37,12 +37,12 @@
                                     @endif
                                 </span>
                                 <span class="px-2 py-0.5 rounded text-[10px] font-bold {{ $keep->status === 'SETTLED' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800' }}">
-                                    {{ $keep->status }}
+                                    {{ \App\Support\AdminLabelFormatter::keepStatus($keep->status) }}
                                 </span>
                             </div>
 
                             <div class="flex justify-between text-slate-600">
-                                <span>Aturan Perhitungan ({{ strtoupper($keep->payment_channel_snapshot) }}):</span>
+                                <span>Aturan Perhitungan ({{ \App\Support\AdminLabelFormatter::paymentChannel($keep->payment_channel_snapshot) }}):</span>
                                 <span class="font-semibold text-slate-800">{{ $keep->calculationRuleLabel() }}</span>
                             </div>
 
@@ -52,7 +52,7 @@
                             </div>
 
                             <div class="flex justify-between font-bold">
-                                <span class="text-slate-700">Sisa Kewajiban (`remaining_amount`):</span>
+                                <span class="text-slate-700">Sisa Kewajiban:</span>
                                 <span class="{{ $keep->remaining_amount > 0 ? 'text-rose-600' : 'text-emerald-600' }}">
                                     Rp {{ number_format((float) $keep->remaining_amount, 0, ',', '.') }}
                                 </span>

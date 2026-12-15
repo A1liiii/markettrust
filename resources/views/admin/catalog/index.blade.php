@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', 'Kelola Master Katalog - MarketTrust')
+@section('title', 'Katalog Digital')
 
 @section('content')
 <div class="py-8 sm:py-12">
@@ -12,13 +12,15 @@
                 <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-600 mb-1">
                     <span>Panel Administrasi</span>
                     <span>&bull;</span>
-                    <span>Master Data</span>
+                    <span>Inventaris</span>
+                    <span>&bull;</span>
+                    <span class="text-slate-500">Katalog Digital</span>
                 </div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                    Kelola Katalog Digital
+                    Katalog Digital
                 </h1>
                 <p class="text-sm text-slate-600 mt-1">
-                    Struktur hierarki terpadu untuk Kategori, Identitas Produk, dan Spesifikasi Varian.
+                    Kelola struktur kategori, produk, dan varian yang tersedia di marketplace.
                 </p>
             </div>
 
@@ -49,13 +51,13 @@
             </div>
         </div>
 
-        <!-- Metric Stat Cards (TC-CAT-01) -->
+        <!-- Metric Stat Cards -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
             <div class="glass-card p-5 sm:p-6 flex items-center justify-between h-full shadow-xs">
                 <div>
-                    <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Kategori Produk</span>
-                    <h3 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">{{ $categories->total() }}</h3>
-                    <p class="text-[11px] text-slate-500 mt-0.5">{{ $allActiveCategories->count() }} kategori aktif</p>
+                    <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Kategori</span>
+                    <h3 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">{{ $catalogCounts['categories_total'] }}</h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">{{ $catalogCounts['active_categories_count'] }} kategori aktif</p>
                 </div>
                 <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center font-bold border border-indigo-500/20 shrink-0">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -66,9 +68,9 @@
 
             <div class="glass-card p-5 sm:p-6 flex items-center justify-between h-full shadow-xs">
                 <div>
-                    <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Identitas Produk</span>
-                    <h3 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">{{ $products->total() }}</h3>
-                    <p class="text-[11px] text-slate-500 mt-0.5">{{ $allActiveProducts->count() }} produk aktif</p>
+                    <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Produk</span>
+                    <h3 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">{{ $catalogCounts['products_total'] }}</h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">{{ $catalogCounts['active_products_count'] }} produk aktif</p>
                 </div>
                 <div class="w-12 h-12 rounded-2xl bg-violet-500/10 text-violet-600 flex items-center justify-center font-bold border border-violet-500/20 shrink-0">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -79,9 +81,9 @@
 
             <div class="glass-card p-5 sm:p-6 flex items-center justify-between h-full shadow-xs">
                 <div>
-                    <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Spesifikasi Varian</span>
-                    <h3 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">{{ $variants->total() }}</h3>
-                    <p class="text-[11px] text-slate-500 mt-0.5">Siap digunakan listing seller</p>
+                    <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Varian</span>
+                    <h3 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">{{ $catalogCounts['variants_total'] }}</h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Tersedia untuk penawaran penjual</p>
                 </div>
                 <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold border border-emerald-500/20 shrink-0">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -93,30 +95,30 @@
 
         <!-- Main Glass Panel (Tabs + Search + Table) -->
         <div class="glass-panel overflow-hidden border border-white/80">
-            <!-- Navigation Tabs & Search Toolbar (TC-CAT-02) -->
+            <!-- Navigation Tabs & Search Toolbar -->
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-200/70 bg-white/40 px-4 sm:px-6 pt-3 pb-2.5">
                 <nav class="flex space-x-2 sm:space-x-6 -mb-px overflow-x-auto" aria-label="Tabs">
                     <a href="{{ route('admin.catalog.index', ['tab' => 'categories']) }}"
                        class="py-2.5 px-3 text-xs sm:text-sm font-semibold border-b-2 transition flex items-center gap-2 shrink-0 {{ $currentTab === 'categories' ? 'border-indigo-600 text-indigo-600 font-bold' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300' }}">
                         <span>Kategori</span>
                         <span class="text-xs px-2 py-0.5 rounded-full {{ $currentTab === 'categories' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-200/70 text-slate-600' }}">
-                            {{ $categories->total() }}
+                            {{ $catalogCounts['categories_total'] }}
                         </span>
                     </a>
 
                     <a href="{{ route('admin.catalog.index', ['tab' => 'products']) }}"
                        class="py-2.5 px-3 text-xs sm:text-sm font-semibold border-b-2 transition flex items-center gap-2 shrink-0 {{ $currentTab === 'products' ? 'border-indigo-600 text-indigo-600 font-bold' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300' }}">
-                        <span>Identitas Produk</span>
+                        <span>Produk</span>
                         <span class="text-xs px-2 py-0.5 rounded-full {{ $currentTab === 'products' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-200/70 text-slate-600' }}">
-                            {{ $products->total() }}
+                            {{ $catalogCounts['products_total'] }}
                         </span>
                     </a>
 
                     <a href="{{ route('admin.catalog.index', ['tab' => 'variants']) }}"
                        class="py-2.5 px-3 text-xs sm:text-sm font-semibold border-b-2 transition flex items-center gap-2 shrink-0 {{ $currentTab === 'variants' ? 'border-indigo-600 text-indigo-600 font-bold' : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300' }}">
-                        <span>Varian Produk</span>
+                        <span>Varian</span>
                         <span class="text-xs px-2 py-0.5 rounded-full {{ $currentTab === 'variants' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-200/70 text-slate-600' }}">
-                            {{ $variants->total() }}
+                            {{ $catalogCounts['variants_total'] }}
                         </span>
                     </a>
                 </nav>
@@ -125,8 +127,8 @@
                 @php
                     $tabLabels = [
                         'categories' => 'kategori',
-                        'products' => 'identitas produk',
-                        'variants' => 'spesifikasi varian',
+                        'products' => 'produk',
+                        'variants' => 'varian',
                     ];
                     $currentPlaceholder = $tabLabels[$currentTab] ?? 'katalog';
                 @endphp
@@ -174,6 +176,9 @@
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
                                     @foreach ($categories as $cat)
+                                        @php
+                                            $catRel = $categoryRelationCounts[$cat->category_id] ?? ['variants' => 0, 'listings' => 0, 'agreements' => 0];
+                                        @endphp
                                         <tr class="hover:bg-white/60 transition">
                                             <td class="py-3.5 px-3 font-semibold text-slate-900">
                                                 {{ $cat->category_name }}
@@ -186,12 +191,12 @@
                                             </td>
                                             <td class="py-3.5 px-3">
                                                 <span class="glass-badge {{ $cat->is_active ? 'glass-badge-success' : 'glass-badge-danger' }} text-[10px] py-0.5 px-2">
-                                                    {{ $cat->is_active ? 'AKTIF' : 'NONAKTIF' }}
+                                                    {{ $cat->is_active ? 'Aktif' : 'Nonaktif' }}
                                                 </span>
                                             </td>
-                                            <td class="py-3.5 px-3 text-right space-x-1">
+                                            <td class="py-3.5 px-3 text-right whitespace-nowrap space-x-1">
                                                 <button type="button"
-                                                        onclick="openEditCategoryModal({{ $cat->category_id }}, '{{ addslashes($cat->category_name) }}', '{{ addslashes($cat->description ?? '') }}', {{ $cat->is_active ? 'true' : 'false' }})"
+                                                        onclick="openEditCategoryModal({{ $cat->category_id }}, @js($cat->category_name), @js($cat->description ?? ''), {{ $cat->is_active ? 'true' : 'false' }})"
                                                         class="glass-btn-secondary text-xs py-1 px-2.5">
                                                     Edit
                                                 </button>
@@ -203,6 +208,21 @@
                                                         {{ $cat->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
                                                     </button>
                                                 </form>
+
+                                                <button type="button"
+                                                        onclick="openDeleteCatalogModal({
+                                                            url: @js(route('admin.catalog.categories.destroy', $cat->category_id)),
+                                                            entityLabel: 'Kategori',
+                                                            itemName: @js($cat->category_name),
+                                                            products: {{ (int) $cat->products_count }},
+                                                            variants: {{ (int) $catRel['variants'] }},
+                                                            listings: {{ (int) $catRel['listings'] }},
+                                                            agreements: {{ (int) $catRel['agreements'] }}
+                                                        })"
+                                                        class="text-xs py-1 px-2.5 rounded-lg border border-rose-300 text-rose-700 bg-rose-50/60 hover:bg-rose-100 transition"
+                                                        data-cy="btn-delete-category-{{ $cat->category_id }}">
+                                                    Hapus
+                                                </button>
                                             </td>
                                         </tr>
                                     @endforeach
@@ -227,7 +247,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
                                 </svg>
                             </div>
-                            <h3 class="text-sm font-semibold text-slate-900">Belum ada identitas produk</h3>
+                            <h3 class="text-sm font-semibold text-slate-900">Belum ada produk</h3>
                             <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Tambahkan produk pertama yang terhubung ke kategori yang aktif.</p>
                             <button type="button" onclick="openModal('modal-add-product')" class="glass-btn-primary text-xs mt-4 py-2 px-4">
                                 Tambah Produk Baru
@@ -248,6 +268,9 @@
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
                                     @foreach ($products as $prod)
+                                        @php
+                                            $prodRel = $productRelationCounts[$prod->product_id] ?? ['listings' => 0, 'agreements' => 0];
+                                        @endphp
                                         <tr class="hover:bg-white/60 transition">
                                             <td class="py-3.5 px-3 font-semibold text-slate-900">
                                                 {{ $prod->product_name }}
@@ -265,12 +288,12 @@
                                             </td>
                                             <td class="py-3.5 px-3">
                                                 <span class="glass-badge {{ $prod->is_active ? 'glass-badge-success' : 'glass-badge-danger' }} text-[10px] py-0.5 px-2">
-                                                    {{ $prod->is_active ? 'AKTIF' : 'NONAKTIF' }}
+                                                    {{ $prod->is_active ? 'Aktif' : 'Nonaktif' }}
                                                 </span>
                                             </td>
-                                            <td class="py-3.5 px-3 text-right space-x-1">
+                                            <td class="py-3.5 px-3 text-right whitespace-nowrap space-x-1">
                                                 <button type="button"
-                                                        onclick="openEditProductModal({{ $prod->product_id }}, {{ $prod->category_id }}, '{{ addslashes($prod->product_name) }}', '{{ addslashes($prod->description ?? '') }}', {{ $prod->is_active ? 'true' : 'false' }})"
+                                                        onclick="openEditProductModal({{ $prod->product_id }}, {{ $prod->category_id }}, @js($prod->product_name), @js($prod->description ?? ''), {{ $prod->is_active ? 'true' : 'false' }})"
                                                         class="glass-btn-secondary text-xs py-1 px-2.5">
                                                     Edit
                                                 </button>
@@ -282,6 +305,21 @@
                                                         {{ $prod->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
                                                     </button>
                                                 </form>
+
+                                                <button type="button"
+                                                        onclick="openDeleteCatalogModal({
+                                                            url: @js(route('admin.catalog.products.destroy', $prod->product_id)),
+                                                            entityLabel: 'Produk',
+                                                            itemName: @js($prod->product_name),
+                                                            products: 0,
+                                                            variants: {{ (int) $prod->variants_count }},
+                                                            listings: {{ (int) $prodRel['listings'] }},
+                                                            agreements: {{ (int) $prodRel['agreements'] }}
+                                                        })"
+                                                        class="text-xs py-1 px-2.5 rounded-lg border border-rose-300 text-rose-700 bg-rose-50/60 hover:bg-rose-100 transition"
+                                                        data-cy="btn-delete-product-{{ $prod->product_id }}">
+                                                    Hapus
+                                                </button>
                                             </td>
                                         </tr>
                                     @endforeach
@@ -307,7 +345,7 @@
                                 </svg>
                             </div>
                             <h3 class="text-sm font-semibold text-slate-900">Belum ada varian produk</h3>
-                            <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Tambahkan spesifikasi varian pertama agar seller dapat membuat penawaran listing.</p>
+                            <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Tambahkan varian pertama agar penjual dapat membuat penawaran produk.</p>
                             <button type="button" onclick="openModal('modal-add-variant')" class="glass-btn-primary text-xs mt-4 py-2 px-4">
                                 Tambah Varian Baru
                             </button>
@@ -344,12 +382,12 @@
                                             </td>
                                             <td class="py-3.5 px-3">
                                                 <span class="glass-badge {{ $var->is_active ? 'glass-badge-success' : 'glass-badge-danger' }} text-[10px] py-0.5 px-2">
-                                                    {{ $var->is_active ? 'AKTIF' : 'NONAKTIF' }}
+                                                    {{ $var->is_active ? 'Aktif' : 'Nonaktif' }}
                                                 </span>
                                             </td>
-                                            <td class="py-3.5 px-3 text-right space-x-1">
+                                            <td class="py-3.5 px-3 text-right whitespace-nowrap space-x-1">
                                                 <button type="button"
-                                                        onclick="openEditVariantModal({{ $var->variant_id }}, {{ $var->product_id }}, '{{ addslashes($var->variant_name) }}', {{ $var->is_active ? 'true' : 'false' }})"
+                                                        onclick="openEditVariantModal({{ $var->variant_id }}, {{ $var->product_id }}, @js($var->variant_name), {{ $var->is_active ? 'true' : 'false' }})"
                                                         class="glass-btn-secondary text-xs py-1 px-2.5">
                                                     Edit
                                                 </button>
@@ -361,6 +399,21 @@
                                                         {{ $var->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
                                                     </button>
                                                 </form>
+
+                                                <button type="button"
+                                                        onclick="openDeleteCatalogModal({
+                                                            url: @js(route('admin.catalog.variants.destroy', $var->variant_id)),
+                                                            entityLabel: 'Varian',
+                                                            itemName: @js($var->variant_name),
+                                                            products: 0,
+                                                            variants: 0,
+                                                            listings: {{ (int) $var->listings_count }},
+                                                            agreements: {{ (int) $var->agreements_count }}
+                                                        })"
+                                                        class="text-xs py-1 px-2.5 rounded-lg border border-rose-300 text-rose-700 bg-rose-50/60 hover:bg-rose-100 transition"
+                                                        data-cy="btn-delete-variant-{{ $var->variant_id }}">
+                                                    Hapus
+                                                </button>
                                             </td>
                                         </tr>
                                     @endforeach
@@ -457,7 +510,7 @@
 <div id="modal-add-product" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="glass-panel max-w-md w-full p-6 bg-white/95 border border-white/90 shadow-2xl relative">
         <div class="flex items-center justify-between pb-3 border-b border-slate-200">
-            <h3 class="text-base font-bold text-slate-900">Tambah Produk Master Baru</h3>
+            <h3 class="text-base font-bold text-slate-900">Tambah Produk Baru</h3>
             <button type="button" onclick="closeModal('modal-add-product')" class="text-slate-400 hover:text-slate-600">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
@@ -482,7 +535,7 @@
 
             <div>
                 <label class="glass-label">Deskripsi</label>
-                <textarea name="description" rows="3" placeholder="Informasi umum produk master..." class="glass-input w-full text-sm"></textarea>
+                <textarea name="description" rows="3" placeholder="Informasi singkat mengenai produk..." class="glass-input w-full text-sm"></textarea>
             </div>
 
             <div class="flex items-center gap-2 pt-1">
@@ -502,7 +555,7 @@
 <div id="modal-edit-product" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="glass-panel max-w-md w-full p-6 bg-white/95 border border-white/90 shadow-2xl relative">
         <div class="flex items-center justify-between pb-3 border-b border-slate-200">
-            <h3 class="text-base font-bold text-slate-900">Edit Produk Master</h3>
+            <h3 class="text-base font-bold text-slate-900">Edit Produk</h3>
             <button type="button" onclick="closeModal('modal-edit-product')" class="text-slate-400 hover:text-slate-600">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
@@ -556,9 +609,9 @@
         <form action="{{ route('admin.catalog.variants.store') }}" method="POST" class="mt-4 space-y-4">
             @csrf
             <div>
-                <label class="glass-label">Produk Master <span class="text-rose-500">*</span></label>
+                <label class="glass-label">Produk <span class="text-rose-500">*</span></label>
                 <select name="product_id" required class="glass-input w-full text-sm">
-                    <option value="">-- Pilih Produk Master --</option>
+                    <option value="">-- Pilih Produk --</option>
                     @foreach ($allActiveProducts as $prod)
                         <option value="{{ $prod->product_id }}">{{ $prod->product_name }} ({{ $prod->category->category_name ?? '' }})</option>
                     @endforeach
@@ -597,7 +650,7 @@
             @csrf
             @method('PUT')
             <div>
-                <label class="glass-label">Produk Master <span class="text-rose-500">*</span></label>
+                <label class="glass-label">Produk <span class="text-rose-500">*</span></label>
                 <select id="edit-var-product" name="product_id" required class="glass-input w-full text-sm">
                     @foreach ($allActiveProducts as $prod)
                         <option value="{{ $prod->product_id }}">{{ $prod->product_name }}</option>
@@ -619,6 +672,63 @@
                 <button type="button" onclick="closeModal('modal-edit-variant')" class="glass-btn-secondary text-xs py-2 px-3.5">Batal</button>
                 <button type="submit" class="glass-btn-primary text-xs py-2 px-4">Perbarui Varian</button>
             </div>
+        </form>
+    </div>
+</div>
+
+<!-- 7. Modal Konfirmasi Hapus Katalog -->
+<div id="modal-delete-catalog" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeModal('modal-delete-catalog')" data-cy="modal-delete-catalog">
+    <div class="glass-panel max-w-md w-full p-6 bg-white/95 border border-white/90 shadow-2xl relative space-y-4" onclick="event.stopPropagation()">
+        <div class="flex items-start justify-between pb-3 border-b border-slate-200">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                    </svg>
+                </div>
+                <div>
+                    <h3 id="delete-catalog-title" class="text-base font-bold text-slate-900">Konfirmasi Penghapusan</h3>
+                    <p id="delete-catalog-subtitle" class="text-xs text-slate-500"></p>
+                </div>
+            </div>
+            <button type="button" onclick="closeModal('modal-delete-catalog')" class="text-slate-400 hover:text-slate-600">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <!-- Pesan Normal (Tanpa Relasi) -->
+        <p id="delete-catalog-normal-msg" class="text-xs sm:text-sm text-slate-600 leading-relaxed"></p>
+
+        <!-- Peringatan Relasi Terhubung (Dapat Dihapus dengan Konfirmasi) -->
+        <div id="delete-catalog-cascade-box" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-200 space-y-2.5">
+            <div class="flex items-start gap-2 text-xs text-amber-900">
+                <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                </svg>
+                <div id="delete-catalog-cascade-text" class="leading-relaxed"></div>
+            </div>
+            <label class="flex items-start gap-2 pt-2 border-t border-amber-200/80 text-xs text-amber-950 font-medium cursor-pointer">
+                <input type="checkbox" id="delete-catalog-confirm-checkbox" class="mt-0.5 rounded text-rose-600 focus:ring-rose-500" onchange="toggleDeleteCatalogSubmit()">
+                <span>Saya memahami bahwa seluruh data terhubung di atas akan ikut terhapus secara permanen.</span>
+            </label>
+        </div>
+
+        <!-- Peringatan Terkunci Karena Riwayat Transaksi -->
+        <div id="delete-catalog-blocked-box" class="hidden p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2 text-xs text-rose-900 leading-relaxed">
+            <svg class="w-4 h-4 text-rose-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <div id="delete-catalog-blocked-text"></div>
+        </div>
+
+        <form id="form-delete-catalog" action="" method="POST" class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+            @csrf
+            @method('DELETE')
+            <input type="hidden" name="confirm_cascade" id="delete-catalog-confirm-input" value="0">
+            <button type="button" onclick="closeModal('modal-delete-catalog')" class="glass-btn-secondary text-xs py-2 px-3.5">Batal</button>
+            <button type="submit" id="btn-submit-delete-catalog" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold shadow-xs transition" data-cy="btn-confirm-delete-catalog">
+                Ya, Hapus Permanen
+            </button>
         </form>
     </div>
 </div>
@@ -658,6 +768,64 @@
         document.getElementById('edit-var-name').value = name;
         document.getElementById('edit-var-active').checked = isActive;
         openModal('modal-edit-variant');
+    }
+
+    function openDeleteCatalogModal(config) {
+        const form = document.getElementById('form-delete-catalog');
+        const titleEl = document.getElementById('delete-catalog-title');
+        const subtitleEl = document.getElementById('delete-catalog-subtitle');
+        const normalMsg = document.getElementById('delete-catalog-normal-msg');
+        const cascadeBox = document.getElementById('delete-catalog-cascade-box');
+        const cascadeText = document.getElementById('delete-catalog-cascade-text');
+        const blockedBox = document.getElementById('delete-catalog-blocked-box');
+        const blockedText = document.getElementById('delete-catalog-blocked-text');
+        const checkbox = document.getElementById('delete-catalog-confirm-checkbox');
+        const confirmInput = document.getElementById('delete-catalog-confirm-input');
+        const submitBtn = document.getElementById('btn-submit-delete-catalog');
+
+        form.action = config.url;
+        titleEl.textContent = `Hapus ${config.entityLabel}`;
+        subtitleEl.textContent = config.itemName;
+        checkbox.checked = false;
+        confirmInput.value = '0';
+
+        normalMsg.classList.add('hidden');
+        cascadeBox.classList.add('hidden');
+        blockedBox.classList.add('hidden');
+
+        if (config.agreements > 0) {
+            blockedBox.classList.remove('hidden');
+            blockedText.textContent = `${config.entityLabel} "${config.itemName}" tidak dapat dihapus karena masih terhubung dengan ${config.agreements} riwayat kesepakatan transaksi. Gunakan tombol Nonaktifkan agar tidak lagi tampil di katalog.`;
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Tidak Dapat Dihapus';
+        } else if (config.products > 0 || config.variants > 0 || config.listings > 0) {
+            const parts = [];
+            if (config.products > 0) parts.push(`${config.products} produk`);
+            if (config.variants > 0) parts.push(`${config.variants} varian`);
+            if (config.listings > 0) parts.push(`${config.listings} penawaran listing`);
+
+            cascadeBox.classList.remove('hidden');
+            cascadeText.textContent = `Perhatian: ${config.entityLabel} "${config.itemName}" masih terhubung dengan ${parts.join(', ')}. Menghapus item ini akan turut menghapus seluruh data terhubung tersebut.`;
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Hapus Beserta Data Terhubung';
+        } else {
+            normalMsg.classList.remove('hidden');
+            normalMsg.textContent = `Apakah Anda yakin ingin menghapus ${config.entityLabel.toLowerCase()} "${config.itemName}" secara permanen? Tindakan ini tidak dapat dibatalkan.`;
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Ya, Hapus Permanen';
+        }
+
+        openModal('modal-delete-catalog');
+    }
+
+    function toggleDeleteCatalogSubmit() {
+        const checkbox = document.getElementById('delete-catalog-confirm-checkbox');
+        const confirmInput = document.getElementById('delete-catalog-confirm-input');
+        const submitBtn = document.getElementById('btn-submit-delete-catalog');
+        if (!checkbox || !confirmInput || !submitBtn) return;
+
+        confirmInput.value = checkbox.checked ? '1' : '0';
+        submitBtn.disabled = !checkbox.checked;
     }
 </script>
 @endsection

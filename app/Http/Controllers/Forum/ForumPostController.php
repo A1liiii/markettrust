@@ -6,8 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Forum\StoreForumPostRequest;
 use App\Http\Requests\Forum\UpdateForumPostRequest;
 use App\Models\ForumPost;
-use App\Models\ProductCategory;
-use App\Models\ProductVariant;
+use App\Services\CatalogCacheService;
 use App\Services\ForumService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +16,8 @@ use Illuminate\View\View;
 class ForumPostController extends Controller
 {
     public function __construct(
-        protected ForumService $forumService
+        protected ForumService $forumService,
+        protected CatalogCacheService $catalogCache,
     ) {}
 
     /**
@@ -35,10 +35,7 @@ class ForumPostController extends Controller
 
         $posts = $this->forumService->getFeedPosts($category, $search, $variantId);
 
-        $variants = ProductVariant::with('product')
-            ->where('is_active', true)
-            ->orderBy('variant_name')
-            ->get();
+        $variants = $this->catalogCache->activeVariantsWithProduct();
 
         return view('forum.index', compact('posts', 'variants', 'category', 'search', 'variantId'));
     }
@@ -48,19 +45,8 @@ class ForumPostController extends Controller
      */
     public function create(): View
     {
-        $categories = ProductCategory::with(['products' => function ($pq) {
-            $pq->where('is_active', true)->with(['variants' => function ($vq) {
-                $vq->where('is_active', true)->orderBy('variant_name');
-            }])->orderBy('product_name');
-        }])
-            ->where('is_active', true)
-            ->orderBy('category_name')
-            ->get();
-
-        $variants = ProductVariant::with('product')
-            ->where('is_active', true)
-            ->orderBy('variant_name')
-            ->get();
+        $categories = $this->catalogCache->activeCategoryTree();
+        $variants = $this->catalogCache->activeVariantsWithProduct();
 
         return view('forum.create', compact('categories', 'variants'));
     }
@@ -118,19 +104,8 @@ class ForumPostController extends Controller
     {
         Gate::authorize('update', $post);
 
-        $categories = ProductCategory::with(['products' => function ($pq) {
-            $pq->where('is_active', true)->with(['variants' => function ($vq) {
-                $vq->where('is_active', true)->orderBy('variant_name');
-            }])->orderBy('product_name');
-        }])
-            ->where('is_active', true)
-            ->orderBy('category_name')
-            ->get();
-
-        $variants = ProductVariant::with('product')
-            ->where('is_active', true)
-            ->orderBy('variant_name')
-            ->get();
+        $categories = $this->catalogCache->activeCategoryTree();
+        $variants = $this->catalogCache->activeVariantsWithProduct();
 
         return view('forum.edit', compact('post', 'categories', 'variants'));
     }

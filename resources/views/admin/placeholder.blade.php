@@ -56,7 +56,7 @@
 
             <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-semibold mb-3">
                 <span class="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></span>
-                Modul Tahap Lanjutan
+                Segera Hadir
             </div>
 
             <h2 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mb-2">
@@ -64,7 +64,7 @@
             </h2>
 
             <p class="text-sm text-slate-600 leading-relaxed max-w-md mx-auto mb-6">
-                Rute dan antarmuka modul ini telah siap pada panel navigasi admin. Fungsionalitas data operasional akan aktif pada rilis integrasi tahap berikutnya.
+                Halaman ini sedang dalam tahap penyempurnaan dan akan segera tersedia untuk digunakan.
             </p>
 
             <div class="flex items-center justify-center gap-3">

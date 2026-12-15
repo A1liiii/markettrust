@@ -8,6 +8,7 @@ use App\Models\KeepObligation;
 use App\Models\SettlementAttempt;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Support\AdminLabelFormatter;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -57,9 +58,9 @@ class AdminSettlementController extends Controller
                 return redirect()
                     ->route('admin.transactions.index')
                     ->with('success', sprintf(
-                        'Percobaan payout #%d (%s) untuk Transaksi #TX-%d berhasil dicatat tanpa memotong KEEP final.',
+                        'Percobaan pencairan dana #%d (%s) untuk Transaksi #TX-%d berhasil dicatat tanpa memotong kewajiban KEEP.',
                         $attempt->attempt_no,
-                        $attempt->status,
+                        AdminLabelFormatter::settlementAttemptStatus($attempt->status),
                         $transaction->transaction_id
                     ));
             } catch (InvalidArgumentException|AuthorizationException $e) {
@@ -76,9 +77,9 @@ class AdminSettlementController extends Controller
             'amount' => ['nullable', 'numeric'],
             'evidence_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
         ], [
-            'reference_no.required' => 'Nomor referensi bukti pencairan (payout) wajib diisi.',
-            'evidence_file.mimes' => 'Bukti simulasi payout harus berformat gambar (JPG, PNG, WEBP) atau PDF.',
-            'evidence_file.max' => 'Ukuran berkas bukti simulasi payout maksimal 5 MB.',
+            'reference_no.required' => 'Nomor referensi bukti pencairan dana wajib diisi.',
+            'evidence_file.mimes' => 'Bukti pencairan dana harus berformat gambar (JPG, PNG, WEBP) atau PDF.',
+            'evidence_file.max' => 'Ukuran berkas bukti pencairan dana maksimal 5 MB.',
         ]);
 
         try {
@@ -92,7 +93,7 @@ class AdminSettlementController extends Controller
             return redirect()
                 ->route('admin.transactions.index')
                 ->with('success', sprintf(
-                    'Payout simulatif Transaksi #TX-%d berhasil diselesaikan (Net: Rp %s, Potongan KEEP: Rp %s).',
+                    'Pencairan dana Transaksi #TX-%d berhasil dicatat (Nominal Bersih: Rp %s, Potongan KEEP: Rp %s).',
                     $transaction->transaction_id,
                     number_format((float) $settlement->amount, 0, ',', '.'),
                     number_format((float) $settlement->keep_deducted_amount, 0, ',', '.')
@@ -116,8 +117,8 @@ class AdminSettlementController extends Controller
             return redirect()
                 ->route('admin.transactions.index')
                 ->with('success', sprintf(
-                    'Tujuan payout aktif Penjual (%s - %s) berhasil divalidasi dan disinkronkan ke Settlement #STL-%d.',
-                    $settlement->destination_type,
+                    'Rekening tujuan pencairan penjual (%s - %s) berhasil disinkronkan ke Penyelesaian #STL-%d.',
+                    AdminLabelFormatter::destinationType($settlement->destination_type),
                     $settlement->destination_holder,
                     $settlement->settlement_id
                 ));
@@ -144,11 +145,11 @@ class AdminSettlementController extends Controller
             'amount' => ['nullable', 'numeric'],
             'evidence_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
         ], [
-            'destination_type.required' => 'Metode pengembalian dana (BANK, EWALLET, atau QRIS) wajib dipilih.',
-            'destination_holder.required' => 'Nama pemilik rekening/tujuan refund Pembeli wajib diisi.',
-            'reference_no.required' => 'Nomor referensi bukti refund wajib diisi.',
-            'evidence_file.mimes' => 'Bukti simulasi refund harus berformat gambar (JPG, PNG, WEBP) atau PDF.',
-            'evidence_file.max' => 'Ukuran berkas bukti simulasi refund maksimal 5 MB.',
+            'destination_type.required' => 'Metode pengembalian dana (Transfer Bank, Dompet Digital, atau QRIS) wajib dipilih.',
+            'destination_holder.required' => 'Nama pemilik rekening tujuan pengembalian dana wajib diisi.',
+            'reference_no.required' => 'Nomor referensi bukti pengembalian dana wajib diisi.',
+            'evidence_file.mimes' => 'Bukti pengembalian dana harus berformat gambar (JPG, PNG, WEBP) atau PDF.',
+            'evidence_file.max' => 'Ukuran berkas bukti pengembalian dana maksimal 5 MB.',
         ]);
 
         try {
@@ -162,7 +163,7 @@ class AdminSettlementController extends Controller
             return redirect()
                 ->route('admin.transactions.index')
                 ->with('success', sprintf(
-                    'Refund simulatif Transaksi #TX-%d sebesar Rp %s kepada Pembeli berhasil diselesaikan.',
+                    'Pengembalian dana Transaksi #TX-%d sebesar Rp %s kepada pembeli berhasil dicatat.',
                     $transaction->transaction_id,
                     number_format((float) $settlement->amount, 0, ',', '.')
                 ));

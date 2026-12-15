@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Services\CatalogCacheService;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Cache;
 
 class User extends Authenticatable
 {
@@ -22,6 +24,8 @@ class User extends Authenticatable
     protected $primaryKey = 'user_id';
 
     protected $authPasswordName = 'password_hash';
+
+    protected ?bool $cachedHasListings = null;
 
     /**
      * The attributes that are mass assignable.
@@ -294,7 +298,19 @@ class User extends Authenticatable
 
     public function hasListings(): bool
     {
-        return $this->listings()->exists();
+        if ($this->cachedHasListings !== null) {
+            return $this->cachedHasListings;
+        }
+
+        if ($this->relationLoaded('listings')) {
+            return $this->cachedHasListings = $this->listings->isNotEmpty();
+        }
+
+        return $this->cachedHasListings = (bool) Cache::remember(
+            CatalogCacheService::userHasListingsKey((int) $this->user_id),
+            60,
+            fn (): bool => $this->listings()->exists()
+        );
     }
 
     public function listings(): HasMany
@@ -350,6 +366,14 @@ class User extends Authenticatable
     public function reputationEvents(): HasMany
     {
         return $this->hasMany(ReputationEvent::class, 'user_id', 'user_id');
+    }
+
+    public function latestReputationStatusEvent(): HasOne
+    {
+        return $this->hasOne(ReputationEvent::class, 'user_id', 'user_id')
+            ->ofMany(['reputation_event_id' => 'max'], function ($query): void {
+                $query->whereNotNull('new_status');
+            });
     }
 
     public function notifications(): HasMany
