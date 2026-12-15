@@ -119,6 +119,31 @@
                             >
                         </div>
                         <p class="text-[11px] text-slate-500 mt-1">Unggah bukti kepemilikan akun, screenshot skin/hero/item, atau bukti legalitas lainnya.</p>
+
+                        <!-- Feedback Validasi Preview Foto (MTG-11) -->
+                        <div id="images-preview-feedback" class="hidden mt-2.5 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium" role="alert" data-cy="image-preview-feedback"></div>
+
+                        <!-- Live Preview Thumbnail Multiple Foto Sebelum Submit (MTG-11) -->
+                        <div id="images-preview-container" class="hidden mt-3 p-3 rounded-xl bg-slate-50/90 border border-slate-200/90 space-y-2.5" data-cy="image-preview-container">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                                    <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                                    </svg>
+                                    <span>Pratinjau Foto Terpilih (<span id="images-preview-count" data-cy="images-preview-count">0</span>/4)</span>
+                                </span>
+                                <button
+                                    type="button"
+                                    id="btn-clear-all-preview-images"
+                                    class="text-[11px] font-semibold text-rose-600 hover:text-rose-700 hover:underline transition cursor-pointer"
+                                    data-cy="btn-clear-all-preview-images"
+                                >
+                                    Hapus Semua
+                                </button>
+                            </div>
+                            <div id="images-preview-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3" data-cy="images-preview-grid"></div>
+                        </div>
+
                         @error('images')
                             <p class="text-rose-600 text-xs mt-1 font-medium">{{ $message }}</p>
                         @enderror
@@ -478,6 +503,191 @@
                     priceHidden.value = priceDisplay.value.replace(/\D/g, '');
                 }
             });
+        }
+
+        // ========================================================
+        // MTG-11: Live Preview & Hapus Multiple Foto Sebelum Submit
+        // ========================================================
+        const imageInput = document.getElementById('images');
+        const previewContainer = document.getElementById('images-preview-container');
+        const previewGrid = document.getElementById('images-preview-grid');
+        const previewCount = document.getElementById('images-preview-count');
+        const previewFeedback = document.getElementById('images-preview-feedback');
+        const clearAllBtn = document.getElementById('btn-clear-all-preview-images');
+
+        if (imageInput && previewContainer && previewGrid) {
+            const MAX_IMAGES = 4;
+            const MAX_FILE_SIZE = 3 * 1024 * 1024;
+            const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+            const ALLOWED_EXTS = ['jpg', 'jpeg', 'png', 'webp'];
+
+            let selectedFiles = [];
+            let objectUrls = [];
+
+            function formatFileSize(bytes) {
+                if (bytes >= 1024 * 1024) {
+                    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+                }
+                return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+            }
+
+            function getFileKey(file) {
+                return `${file.name}::${file.size}::${file.lastModified}`;
+            }
+
+            function isValidImageFile(file) {
+                const ext = (file.name.split('.').pop() || '').toLowerCase();
+                const typeOk = file.type ? ALLOWED_TYPES.includes(file.type.toLowerCase()) : false;
+                return typeOk || ALLOWED_EXTS.includes(ext);
+            }
+
+            function showFeedback(messages) {
+                if (!previewFeedback) return;
+                if (!messages || messages.length === 0) {
+                    previewFeedback.classList.add('hidden');
+                    previewFeedback.textContent = '';
+                    return;
+                }
+                previewFeedback.textContent = messages.join(' ');
+                previewFeedback.classList.remove('hidden');
+            }
+
+            function revokeObjectUrls() {
+                objectUrls.forEach((url) => URL.revokeObjectURL(url));
+                objectUrls = [];
+            }
+
+            function syncInputFiles() {
+                if (typeof DataTransfer !== 'undefined') {
+                    const dataTransfer = new DataTransfer();
+                    selectedFiles.forEach((file) => dataTransfer.items.add(file));
+                    imageInput.files = dataTransfer.files;
+                }
+            }
+
+            function renderImagePreviews() {
+                revokeObjectUrls();
+                previewGrid.innerHTML = '';
+
+                if (previewCount) {
+                    previewCount.textContent = String(selectedFiles.length);
+                }
+
+                if (selectedFiles.length === 0) {
+                    previewContainer.classList.add('hidden');
+                    return;
+                }
+
+                previewContainer.classList.remove('hidden');
+
+                selectedFiles.forEach((file, index) => {
+                    const objectUrl = URL.createObjectURL(file);
+                    objectUrls.push(objectUrl);
+
+                    const card = document.createElement('div');
+                    card.className = 'relative rounded-xl overflow-hidden border border-indigo-200/80 bg-white shadow-xs flex flex-col';
+                    card.setAttribute('data-cy', 'preview-image-card');
+
+                    const thumbWrap = document.createElement('div');
+                    thumbWrap.className = 'relative h-24 w-full bg-slate-100 overflow-hidden';
+
+                    const img = document.createElement('img');
+                    img.src = objectUrl;
+                    img.alt = file.name;
+                    img.className = 'w-full h-full object-cover';
+                    thumbWrap.appendChild(img);
+
+                    const badge = document.createElement('span');
+                    badge.className = 'absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-bold backdrop-blur-xs';
+                    badge.textContent = index === 0 ? '#1 • Sampul' : '#' + (index + 1);
+                    thumbWrap.appendChild(badge);
+
+                    const removeBtn = document.createElement('button');
+                    removeBtn.type = 'button';
+                    removeBtn.className = 'absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-rose-600/95 hover:bg-rose-700 text-white flex items-center justify-center shadow-sm transition active:scale-95 cursor-pointer';
+                    removeBtn.setAttribute('data-cy', 'btn-remove-preview-image');
+                    removeBtn.setAttribute('aria-label', 'Hapus foto ' + file.name);
+                    removeBtn.title = 'Hapus foto ini sebelum diunggah';
+                    removeBtn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>';
+                    removeBtn.addEventListener('click', function () {
+                        selectedFiles.splice(index, 1);
+                        syncInputFiles();
+                        showFeedback([]);
+                        renderImagePreviews();
+                    });
+                    thumbWrap.appendChild(removeBtn);
+
+                    const metaBar = document.createElement('div');
+                    metaBar.className = 'px-2 py-1.5 bg-white border-t border-slate-100 flex items-center justify-between gap-1.5';
+
+                    const nameEl = document.createElement('span');
+                    nameEl.className = 'text-[10px] font-medium text-slate-700 truncate';
+                    nameEl.title = file.name;
+                    nameEl.textContent = file.name;
+
+                    const sizeEl = document.createElement('span');
+                    sizeEl.className = 'text-[10px] font-semibold text-slate-400 shrink-0';
+                    sizeEl.textContent = formatFileSize(file.size);
+
+                    metaBar.appendChild(nameEl);
+                    metaBar.appendChild(sizeEl);
+
+                    card.appendChild(thumbWrap);
+                    card.appendChild(metaBar);
+                    previewGrid.appendChild(card);
+                });
+            }
+
+            imageInput.addEventListener('change', function () {
+                const incomingFiles = Array.from(imageInput.files || []);
+                if (incomingFiles.length === 0) {
+                    return;
+                }
+
+                const existingKeys = new Set(selectedFiles.map(getFileKey));
+                const warnings = [];
+                let exceededLimit = false;
+
+                incomingFiles.forEach((file) => {
+                    if (!isValidImageFile(file)) {
+                        warnings.push(`File "${file.name}" dilewati karena format harus JPG, PNG, atau WEBP.`);
+                        return;
+                    }
+                    if (file.size > MAX_FILE_SIZE) {
+                        warnings.push(`File "${file.name}" melebihi batas maksimal 3 MB dan dilewati.`);
+                        return;
+                    }
+                    if (existingKeys.has(getFileKey(file))) {
+                        return;
+                    }
+                    if (selectedFiles.length >= MAX_IMAGES) {
+                        exceededLimit = true;
+                        return;
+                    }
+
+                    selectedFiles.push(file);
+                    existingKeys.add(getFileKey(file));
+                });
+
+                if (exceededLimit) {
+                    warnings.push(`Maksimal ${MAX_IMAGES} foto yang dapat diunggah. Foto berlebih tidak ditambahkan.`);
+                }
+
+                syncInputFiles();
+                showFeedback(warnings);
+                renderImagePreviews();
+            });
+
+            if (clearAllBtn) {
+                clearAllBtn.addEventListener('click', function () {
+                    selectedFiles = [];
+                    syncInputFiles();
+                    showFeedback([]);
+                    renderImagePreviews();
+                });
+            }
+
+            window.addEventListener('beforeunload', revokeObjectUrls);
         }
     });
 </script>
