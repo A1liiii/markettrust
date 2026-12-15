@@ -350,17 +350,29 @@ class AdminModuleController extends Controller
 
         $auditLogs = $query->paginate(20)->withQueryString();
 
-        $availableActions = Cache::remember('mt:admin:audit:actions:v1', 60, fn () => AuditLog::query()
-            ->select('action')
-            ->distinct()
-            ->orderBy('action')
-            ->pluck('action'));
+        $cachedActions = Cache::get('mt:admin:audit:actions:v1');
+        if (! is_array($cachedActions)) {
+            $cachedActions = AuditLog::query()
+                ->select('action')
+                ->distinct()
+                ->orderBy('action')
+                ->pluck('action')
+                ->all();
+            Cache::put('mt:admin:audit:actions:v1', $cachedActions, 60);
+        }
+        $availableActions = collect($cachedActions);
 
-        $availableEntityTypes = Cache::remember('mt:admin:audit:entity_types:v1', 60, fn () => AuditLog::query()
-            ->select('entity_type')
-            ->distinct()
-            ->orderBy('entity_type')
-            ->pluck('entity_type'));
+        $cachedEntityTypes = Cache::get('mt:admin:audit:entity_types:v1');
+        if (! is_array($cachedEntityTypes)) {
+            $cachedEntityTypes = AuditLog::query()
+                ->select('entity_type')
+                ->distinct()
+                ->orderBy('entity_type')
+                ->pluck('entity_type')
+                ->all();
+            Cache::put('mt:admin:audit:entity_types:v1', $cachedEntityTypes, 60);
+        }
+        $availableEntityTypes = collect($cachedEntityTypes);
 
         // Kompresi 4 query COUNT menjadi 1 query agregasi tunggal
         $todayStart = today()->startOfDay();

@@ -17,8 +17,8 @@
             <p class="text-xs text-slate-600 mt-0.5">Akses marketplace, forum jual-beli, dan transaksi rekber Anda</p>
         </div>
 
-        <!-- Google OAuth Button -->
-        <div class="mb-4">
+        <!-- Google OAuth Button & Trust Info (MTG-12) -->
+        <div class="mb-3 space-y-2">
             <a href="{{ route('auth.google') }}" class="glass-btn-google w-full py-2 text-xs sm:text-sm">
                 <svg class="w-4 h-4 sm:w-5 sm:h-5 shrink-0" viewBox="0 0 24 24">
                     <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -28,15 +28,23 @@
                 </svg>
                 <span>Masuk dengan Google</span>
             </a>
+            <div class="flex items-start gap-2 rounded-xl bg-emerald-50/70 border border-emerald-200/70 px-2.5 py-1.5 text-[11px] leading-snug text-slate-600" data-cy="google-oauth-trust-info">
+                <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                </svg>
+                <p>
+                    Kami hanya mengakses <strong class="font-semibold text-slate-800">nama, email, dan foto profil</strong> Google Anda (<span class="font-mono text-[10px]">openid, profile, email</span>). MarketTrust <strong class="font-semibold text-emerald-800">tidak mengakses kata sandi</strong> akun Google Anda.
+                </p>
+            </div>
         </div>
 
-        <div class="relative flex items-center justify-center my-4">
+        <div class="relative flex items-center justify-center my-3">
             <div class="glass-divider w-full"></div>
             <span class="glass-badge glass-badge-neutral px-3 py-0.5 uppercase text-[9px] tracking-wider absolute">Atau email / username</span>
         </div>
 
         <!-- Local Login Form -->
-        <form action="{{ route('login') }}" method="POST" class="space-y-3 mt-4" data-cy="login-form">
+        <form action="{{ route('login') }}" method="POST" class="space-y-2.5 mt-3" data-cy="login-form">
             @csrf
 
             <div>

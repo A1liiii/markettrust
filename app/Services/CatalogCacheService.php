@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductVariant;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 
 class CatalogCacheService
@@ -31,13 +32,58 @@ class CatalogCacheService
     public const STATS_TTL_SECONDS = 60;
 
     /**
+     * Simpan & ambil payload array murni dari cache agar aman saat config cache.serializable_classes = false (Laravel 13).
+     * Entri lama yang bukan array (misal __PHP_Incomplete_Class) otomatis dibersihkan dan di-refresh.
+     *
+     * @param  callable(): array<int|string, mixed>  $resolver
+     * @return array<int|string, mixed>
+     */
+    protected function rememberArray(string $key, int $ttl, callable $resolver): array
+    {
+        $cached = Cache::get($key);
+
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        if ($cached !== null) {
+            Cache::forget($key);
+        }
+
+        $fresh = $resolver();
+        Cache::put($key, $fresh, $ttl);
+
+        return $fresh;
+    }
+
+    /**
+     * Ekstrak atribut skalar murni dari model Eloquent untuk penyimpanan cache bebas serialisasi objek PHP.
+     *
+     * @return array<string, mixed>
+     */
+    protected function extractModelAttributes(Model $model): array
+    {
+        $attributes = [];
+
+        foreach ($model->getAttributes() as $column => $value) {
+            if ($value instanceof \DateTimeInterface) {
+                $attributes[$column] = $value->format('Y-m-d H:i:s');
+            } elseif (is_scalar($value) || $value === null) {
+                $attributes[$column] = $value;
+            }
+        }
+
+        return $attributes;
+    }
+
+    /**
      * Ambil pohon Kategori -> Produk -> Varian aktif secara ter-cache.
      *
      * @return Collection<int, ProductCategory>
      */
     public function activeCategoryTree(): Collection
     {
-        return Cache::remember(self::KEY_ACTIVE_CATEGORY_TREE, self::CATALOG_TTL_SECONDS, function (): Collection {
+        $payload = $this->rememberArray(self::KEY_ACTIVE_CATEGORY_TREE, self::CATALOG_TTL_SECONDS, function (): array {
             return ProductCategory::query()
                 ->where('is_active', true)
                 ->with(['products' => function ($pq): void {
@@ -48,8 +94,61 @@ class CatalogCacheService
                         ->orderBy('product_name');
                 }])
                 ->orderBy('category_name')
-                ->get();
+                ->get()
+                ->map(function (ProductCategory $category): array {
+                    return [
+                        'attributes' => $this->extractModelAttributes($category),
+                        'products' => $category->products->map(function (Product $product): array {
+                            return [
+                                'attributes' => $this->extractModelAttributes($product),
+                                'variants' => $product->variants->map(
+                                    fn (ProductVariant $variant): array => $this->extractModelAttributes($variant)
+                                )->values()->all(),
+                            ];
+                        })->values()->all(),
+                    ];
+                })
+                ->values()
+                ->all();
         });
+
+        $categories = [];
+
+        foreach ($payload as $categoryItem) {
+            if (! is_array($categoryItem) || ! isset($categoryItem['attributes'])) {
+                continue;
+            }
+
+            /** @var ProductCategory $category */
+            $category = (new ProductCategory)->newFromBuilder($categoryItem['attributes']);
+            $products = [];
+
+            foreach ($categoryItem['products'] ?? [] as $productItem) {
+                if (! is_array($productItem) || ! isset($productItem['attributes'])) {
+                    continue;
+                }
+
+                /** @var Product $product */
+                $product = (new Product)->newFromBuilder($productItem['attributes']);
+                $variants = [];
+
+                foreach ($productItem['variants'] ?? [] as $variantAttributes) {
+                    if (! is_array($variantAttributes)) {
+                        continue;
+                    }
+
+                    $variants[] = (new ProductVariant)->newFromBuilder($variantAttributes);
+                }
+
+                $product->setRelation('variants', new Collection($variants));
+                $products[] = $product;
+            }
+
+            $category->setRelation('products', new Collection($products));
+            $categories[] = $category;
+        }
+
+        return new Collection($categories);
     }
 
     /**
@@ -59,14 +158,59 @@ class CatalogCacheService
      */
     public function activeVariantsWithProduct(): Collection
     {
-        return Cache::remember(self::KEY_ACTIVE_VARIANTS, self::CATALOG_TTL_SECONDS, function (): Collection {
+        $payload = $this->rememberArray(self::KEY_ACTIVE_VARIANTS, self::CATALOG_TTL_SECONDS, function (): array {
             return ProductVariant::query()
                 ->with(['product.category'])
                 ->where('is_active', true)
                 ->whereHas('product', fn ($q) => $q->where('is_active', true))
                 ->orderBy('variant_name')
-                ->get();
+                ->get()
+                ->map(function (ProductVariant $variant): array {
+                    $product = $variant->product;
+                    $category = $product?->category;
+
+                    return [
+                        'attributes' => $this->extractModelAttributes($variant),
+                        'product' => $product ? [
+                            'attributes' => $this->extractModelAttributes($product),
+                            'category' => $category ? $this->extractModelAttributes($category) : null,
+                        ] : null,
+                    ];
+                })
+                ->values()
+                ->all();
         });
+
+        $variants = [];
+
+        foreach ($payload as $variantItem) {
+            if (! is_array($variantItem) || ! isset($variantItem['attributes'])) {
+                continue;
+            }
+
+            /** @var ProductVariant $variant */
+            $variant = (new ProductVariant)->newFromBuilder($variantItem['attributes']);
+
+            if (is_array($variantItem['product'] ?? null) && isset($variantItem['product']['attributes'])) {
+                /** @var Product $product */
+                $product = (new Product)->newFromBuilder($variantItem['product']['attributes']);
+
+                if (is_array($variantItem['product']['category'] ?? null)) {
+                    $category = (new ProductCategory)->newFromBuilder($variantItem['product']['category']);
+                    $product->setRelation('category', $category);
+                } else {
+                    $product->setRelation('category', null);
+                }
+
+                $variant->setRelation('product', $product);
+            } else {
+                $variant->setRelation('product', null);
+            }
+
+            $variants[] = $variant;
+        }
+
+        return new Collection($variants);
     }
 
     /**
@@ -82,7 +226,8 @@ class CatalogCacheService
      */
     public function activeVariantsPayload(): array
     {
-        return Cache::remember(self::KEY_ACTIVE_VARIANTS_PAYLOAD, self::CATALOG_TTL_SECONDS, function (): array {
+        /** @var list<array{variant_id: int, variant_name: string, product_name: string, category_name: string, label: string}> */
+        return $this->rememberArray(self::KEY_ACTIVE_VARIANTS_PAYLOAD, self::CATALOG_TTL_SECONDS, function (): array {
             return $this->activeVariantsWithProduct()
                 ->map(static function (ProductVariant $variant): array {
                     $productName = (string) ($variant->product?->product_name ?? 'Produk');
@@ -108,12 +253,25 @@ class CatalogCacheService
      */
     public function activeCategoriesList(): Collection
     {
-        return Cache::remember(self::KEY_ACTIVE_CATEGORIES, self::CATALOG_TTL_SECONDS, function (): Collection {
+        $payload = $this->rememberArray(self::KEY_ACTIVE_CATEGORIES, self::CATALOG_TTL_SECONDS, function (): array {
             return ProductCategory::query()
                 ->where('is_active', true)
                 ->orderBy('category_name')
-                ->get();
+                ->get()
+                ->map(fn (ProductCategory $category): array => $this->extractModelAttributes($category))
+                ->values()
+                ->all();
         });
+
+        $categories = [];
+
+        foreach ($payload as $attributes) {
+            if (is_array($attributes)) {
+                $categories[] = (new ProductCategory)->newFromBuilder($attributes);
+            }
+        }
+
+        return new Collection($categories);
     }
 
     /**
@@ -123,13 +281,44 @@ class CatalogCacheService
      */
     public function activeProductsWithCategory(): Collection
     {
-        return Cache::remember(self::KEY_ACTIVE_PRODUCTS, self::CATALOG_TTL_SECONDS, function (): Collection {
+        $payload = $this->rememberArray(self::KEY_ACTIVE_PRODUCTS, self::CATALOG_TTL_SECONDS, function (): array {
             return Product::query()
                 ->with('category')
                 ->where('is_active', true)
                 ->orderBy('product_name')
-                ->get();
+                ->get()
+                ->map(function (Product $product): array {
+                    $category = $product->category;
+
+                    return [
+                        'attributes' => $this->extractModelAttributes($product),
+                        'category' => $category ? $this->extractModelAttributes($category) : null,
+                    ];
+                })
+                ->values()
+                ->all();
         });
+
+        $products = [];
+
+        foreach ($payload as $productItem) {
+            if (! is_array($productItem) || ! isset($productItem['attributes'])) {
+                continue;
+            }
+
+            /** @var Product $product */
+            $product = (new Product)->newFromBuilder($productItem['attributes']);
+
+            if (is_array($productItem['category'] ?? null)) {
+                $product->setRelation('category', (new ProductCategory)->newFromBuilder($productItem['category']));
+            } else {
+                $product->setRelation('category', null);
+            }
+
+            $products[] = $product;
+        }
+
+        return new Collection($products);
     }
 
     /**
@@ -139,7 +328,8 @@ class CatalogCacheService
      */
     public function homeStats(): array
     {
-        return Cache::remember(self::KEY_HOME_STATS, self::STATS_TTL_SECONDS, function (): array {
+        /** @var array{categoriesCount: int, activeListingsCount: int, forumPostsCount: int} */
+        return $this->rememberArray(self::KEY_HOME_STATS, self::STATS_TTL_SECONDS, function (): array {
             return [
                 'categoriesCount' => ProductCategory::where('is_active', true)->count(),
                 'activeListingsCount' => Listing::where('status', 'ACTIVE')->count(),
