@@ -252,10 +252,10 @@ class MarketplaceService implements MarketplaceServiceInterface
 
         // 3. Atomic Lock Per Buyer & Listing untuk Mencegah Request Bersamaan / Double-Click
         $lockKey = "lock_checkout_{$buyer->user_id}_{$listing->listing_id}";
-        $lock = Cache::lock($lockKey, 10);
+        $lock = Cache::lock($lockKey, 30);
 
         try {
-            $lock->block(5);
+            $lock->block(10);
 
             // Double check idempotency setelah acquire lock
             if (Cache::has($tokenCacheKey)) {
@@ -290,6 +290,29 @@ class MarketplaceService implements MarketplaceServiceInterface
                         'Harga penawaran listing telah diperbarui oleh penjual menjadi Rp%s. Silakan tinjau kembali rincian kesepakatan terbaru.',
                         number_format($currentPrice, 0, ',', '.')
                     ));
+                }
+
+                // Deduplikasi tingkat database: kembalikan transaksi WAITING_PAYMENT aktif yang sudah ada
+                // untuk buyer & listing yang sama agar spam/tab ganda/multi-instance tidak membuat pesanan ganda
+                $existingPendingTransaction = Transaction::query()
+                    ->with(['agreement.buyer', 'agreement.seller'])
+                    ->where('source_type', TransactionSourceType::MARKETPLACE->value)
+                    ->where('listing_id', $freshListing->listing_id)
+                    ->where('status', TransactionStatus::WAITING_PAYMENT->value)
+                    ->where(function ($query): void {
+                        $query->whereNull('payment_due_at')
+                            ->orWhere('payment_due_at', '>', now());
+                    })
+                    ->whereHas('agreement', function ($query) use ($buyer): void {
+                        $query->where('buyer_id', $buyer->user_id);
+                    })
+                    ->latest('transaction_id')
+                    ->first();
+
+                if ($existingPendingTransaction) {
+                    Cache::put($tokenCacheKey, $existingPendingTransaction->transaction_id, now()->addHours(2));
+
+                    return $existingPendingTransaction;
                 }
 
                 // Hitung rincian fee resmi Marketplace (selalu EXCLUDE, ditanggung Buyer)

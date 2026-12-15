@@ -2,16 +2,20 @@
 
 namespace Tests\Feature\MarketTrust;
 
+use App\Models\Agreement;
+use App\Models\Conversation;
 use App\Models\ForumComment;
 use App\Models\ForumPost;
 use App\Models\Listing;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductVariant;
+use App\Models\SellerPayoutAccount;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\ForumService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -304,5 +308,211 @@ class IdempotencySubmissionTest extends TestCase
         $appJsContent = file_get_contents(resource_path('js/app.js'));
         $this->assertStringNotContainsString('initGlobalFormIdempotency', (string) $appJsContent);
         $this->assertStringNotContainsString('Memproses...', (string) $appJsContent);
+    }
+
+    public function test_listing_spam_with_different_tokens_and_tabs_creates_only_one_listing(): void
+    {
+        $seller = User::factory()->create(['account_status' => 'ACTIVE']);
+        $category = ProductCategory::factory()->create(['is_active' => true]);
+        $product = Product::factory()->create(['category_id' => $category->category_id, 'is_active' => true]);
+        $variant = ProductVariant::factory()->create(['product_id' => $product->product_id, 'is_active' => true]);
+
+        // Simulasikan 2 tab berbeda atau reload form setelah warning (token berbeda, isi sama)
+        $tab1 = $this->actingAs($seller)->get(route('seller.listings.create'));
+        $tab1->assertOk();
+        preg_match('/name="_idempotency_token"\s+value="([^"]+)"/', (string) $tab1->getContent(), $idem1);
+        preg_match('/name="submission_token"\s+value="([^"]+)"/', (string) $tab1->getContent(), $sub1);
+
+        $tab2 = $this->actingAs($seller)->get(route('seller.listings.create'));
+        $tab2->assertOk();
+        preg_match('/name="_idempotency_token"\s+value="([^"]+)"/', (string) $tab2->getContent(), $idem2);
+        preg_match('/name="submission_token"\s+value="([^"]+)"/', (string) $tab2->getContent(), $sub2);
+
+        $this->assertNotEquals($idem1[1], $idem2[1]);
+        $this->assertNotEquals($sub1[1], $sub2[1]);
+
+        $basePayload = [
+            'variant_id' => $variant->variant_id,
+            'title' => 'Akun Valorant Radiant Anti Spam Multi Tab',
+            'description' => 'Deskripsi lengkap item digital untuk uji anti duplikasi lintas tab.',
+            'price' => 125000,
+            'delivery_method' => 'Kredensial Akun via Catatan Terenkripsi',
+            'estimated_delivery_value' => 30,
+            'estimated_delivery_unit' => 'MINUTE',
+            'status' => 'ACTIVE',
+        ];
+
+        $res1 = $this->actingAs($seller)
+            ->from(route('seller.listings.create'))
+            ->post(route('seller.listings.store'), array_merge($basePayload, [
+                '_idempotency_token' => $idem1[1],
+                'submission_token' => $sub1[1],
+            ]));
+        $res1->assertRedirect(route('seller.listings.index'));
+
+        $res2 = $this->actingAs($seller)
+            ->from(route('seller.listings.create'))
+            ->post(route('seller.listings.store'), array_merge($basePayload, [
+                '_idempotency_token' => $idem2[1],
+                'submission_token' => $sub2[1],
+            ]));
+        $res2->assertRedirect(route('seller.listings.index'));
+        $res2->assertSessionHas('warning');
+
+        $this->assertEquals(1, Listing::where('seller_id', $seller->user_id)->count());
+    }
+
+    public function test_listing_store_db_deduplication_prevents_duplicates_even_when_cache_is_cleared(): void
+    {
+        $seller = User::factory()->create(['account_status' => 'ACTIVE']);
+        $category = ProductCategory::factory()->create(['is_active' => true]);
+        $product = Product::factory()->create(['category_id' => $category->category_id, 'is_active' => true]);
+        $variant = ProductVariant::factory()->create(['product_id' => $product->product_id, 'is_active' => true]);
+
+        $basePayload = [
+            'variant_id' => $variant->variant_id,
+            'title' => 'Listing Anti Duplikat Multi Instance',
+            'description' => 'Pengujian deduplikasi tingkat database saat cache lokal tidak dibagi antar server.',
+            'price' => 95000,
+            'delivery_method' => 'Lisensi Key / Serial Token',
+            'estimated_delivery_value' => 15,
+            'estimated_delivery_unit' => 'MINUTE',
+            'status' => 'ACTIVE',
+        ];
+
+        $res1 = $this->actingAs($seller)->post(route('seller.listings.store'), array_merge($basePayload, [
+            '_idempotency_token' => (string) Str::uuid(),
+            'submission_token' => (string) Str::uuid(),
+        ]));
+        $res1->assertRedirect(route('seller.listings.index'));
+
+        // Simulasikan request kedua jatuh ke container/server lain tanpa shared file cache
+        Cache::flush();
+
+        $res2 = $this->actingAs($seller)->post(route('seller.listings.store'), array_merge($basePayload, [
+            '_idempotency_token' => (string) Str::uuid(),
+            'submission_token' => (string) Str::uuid(),
+        ]));
+        $res2->assertRedirect(route('seller.listings.index'));
+
+        $this->assertEquals(1, Listing::where('seller_id', $seller->user_id)->count());
+    }
+
+    public function test_checkout_spam_with_different_tokens_and_cleared_cache_reuses_existing_waiting_payment_transaction(): void
+    {
+        $seller = User::factory()->create(['account_status' => 'ACTIVE']);
+        $buyer = User::factory()->create(['account_status' => 'ACTIVE']);
+
+        $category = ProductCategory::factory()->create(['is_active' => true]);
+        $product = Product::factory()->create(['category_id' => $category->category_id, 'is_active' => true]);
+        $variant = ProductVariant::factory()->create(['product_id' => $product->product_id, 'is_active' => true]);
+
+        $listing = Listing::factory()->create([
+            'seller_id' => $seller->user_id,
+            'variant_id' => $variant->variant_id,
+            'price' => 80000,
+            'status' => 'ACTIVE',
+        ]);
+
+        $res1 = $this->actingAs($buyer)
+            ->from(route('marketplace.checkout.review', $listing))
+            ->post(route('marketplace.checkout.confirm', $listing), [
+                '_idempotency_token' => (string) Str::uuid(),
+                'submission_token' => (string) Str::uuid(),
+                'expected_price' => 80000,
+            ]);
+
+        $transaction = Transaction::where('listing_id', $listing->listing_id)->firstOrFail();
+        $expectedTxUrl = route('transactions.show', $transaction);
+        $res1->assertRedirect($expectedTxUrl);
+
+        // 1. Spam checkout dengan token baru masih dalam window cache middleware -> langsung diarahkan ke transaksi pertama
+        $res2 = $this->actingAs($buyer)
+            ->from(route('marketplace.checkout.review', $listing))
+            ->post(route('marketplace.checkout.confirm', $listing), [
+                '_idempotency_token' => (string) Str::uuid(),
+                'submission_token' => (string) Str::uuid(),
+                'expected_price' => 80000,
+            ]);
+        $res2->assertRedirect($expectedTxUrl);
+        $res2->assertSessionHas('warning');
+
+        // 2. Simulasikan cache tidak dibagi antar container -> DB guard tetap mengembalikan transaksi WAITING_PAYMENT yang sama
+        Cache::flush();
+
+        $res3 = $this->actingAs($buyer)
+            ->from(route('marketplace.checkout.review', $listing))
+            ->post(route('marketplace.checkout.confirm', $listing), [
+                '_idempotency_token' => (string) Str::uuid(),
+                'submission_token' => (string) Str::uuid(),
+                'expected_price' => 80000,
+            ]);
+        $res3->assertRedirect($expectedTxUrl);
+
+        $this->assertEquals(1, Transaction::where('listing_id', $listing->listing_id)->count());
+        $this->assertEquals(1, Agreement::where('buyer_id', $buyer->user_id)->count());
+        $this->assertEquals(1, Conversation::count());
+    }
+
+    public function test_listing_validation_failure_releases_dual_key_locks_for_immediate_retry(): void
+    {
+        $seller = User::factory()->create(['account_status' => 'ACTIVE']);
+        $category = ProductCategory::factory()->create(['is_active' => true]);
+        $product = Product::factory()->create(['category_id' => $category->category_id, 'is_active' => true]);
+        $variant = ProductVariant::factory()->create(['product_id' => $product->product_id, 'is_active' => true]);
+
+        $formToken = (string) Str::uuid();
+        $submissionToken = (string) Str::uuid();
+
+        $invalidPayload = [
+            '_idempotency_token' => $formToken,
+            'submission_token' => $submissionToken,
+            'variant_id' => $variant->variant_id,
+            'title' => 'Listing Uji Retry Validasi',
+            'description' => 'Deskripsi lengkap uji retry setelah validasi harga gagal.',
+            'price' => 1000, // di bawah minimum Rp 5.000
+            'delivery_method' => 'Transfer Akun',
+            'estimated_delivery_value' => 30,
+            'estimated_delivery_unit' => 'MINUTE',
+            'status' => 'ACTIVE',
+        ];
+
+        $resInvalid = $this->actingAs($seller)->post(route('seller.listings.store'), $invalidPayload);
+        $resInvalid->assertSessionHasErrors(['price']);
+        $this->assertEquals(0, Listing::where('seller_id', $seller->user_id)->count());
+
+        $validPayload = array_merge($invalidPayload, ['price' => 50000]);
+        $resValid = $this->actingAs($seller)->post(route('seller.listings.store'), $validPayload);
+        $resValid->assertRedirect(route('seller.listings.index'));
+        $resValid->assertSessionMissing('warning');
+
+        $this->assertEquals(1, Listing::where('seller_id', $seller->user_id)->count());
+    }
+
+    public function test_payout_account_duplicate_submission_with_cleared_cache_creates_only_one_record(): void
+    {
+        $seller = User::factory()->create(['account_status' => 'ACTIVE']);
+
+        $payload = [
+            'destination_type' => 'BANK',
+            'destination_provider' => 'BCA',
+            'destination_number' => '1234567890',
+            'destination_holder' => 'Seller Anti Duplikat',
+            'is_active' => '1',
+        ];
+
+        $res1 = $this->actingAs($seller)->post(route('seller.payout-accounts.store'), array_merge($payload, [
+            '_idempotency_token' => (string) Str::uuid(),
+        ]));
+        $res1->assertRedirect(route('seller.payout-accounts.index'));
+
+        Cache::flush();
+
+        $res2 = $this->actingAs($seller)->post(route('seller.payout-accounts.store'), array_merge($payload, [
+            '_idempotency_token' => (string) Str::uuid(),
+        ]));
+        $res2->assertRedirect(route('seller.payout-accounts.index'));
+
+        $this->assertEquals(1, SellerPayoutAccount::where('seller_id', $seller->user_id)->count());
     }
 }

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Seller\StoreSellerPayoutAccountRequest;
 use App\Http\Requests\Seller\UpdateSellerPayoutAccountRequest;
 use App\Models\SellerPayoutAccount;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -89,11 +90,31 @@ class SellerPayoutAccountController extends Controller
     {
         $user = $request->user();
 
-        // Jika seller belum punya rekening, rekening pertama otomatis dijadikan aktif
-        $hasExistingAccounts = $user->payoutAccounts()->exists();
-        $makeActive = ! $hasExistingAccounts || $request->boolean('is_active');
+        DB::transaction(function () use ($request, $user): void {
+            User::query()
+                ->where('user_id', $user->user_id)
+                ->lockForUpdate()
+                ->first();
 
-        DB::transaction(function () use ($request, $user, $makeActive) {
+            // Deduplikasi tingkat database (60 detik) untuk mencegah rekening payout ganda akibat spam submit
+            $recentDuplicate = SellerPayoutAccount::query()
+                ->where('seller_id', $user->user_id)
+                ->where('destination_type', $request->input('destination_type'))
+                ->where('destination_provider', $request->input('destination_provider'))
+                ->where('destination_number', $request->input('destination_number'))
+                ->where('destination_holder', $request->input('destination_holder'))
+                ->where('created_at', '>=', now()->subSeconds(60))
+                ->latest('seller_payout_account_id')
+                ->first();
+
+            if ($recentDuplicate) {
+                return;
+            }
+
+            // Jika seller belum punya rekening, rekening pertama otomatis dijadikan aktif
+            $hasExistingAccounts = $user->payoutAccounts()->exists();
+            $makeActive = ! $hasExistingAccounts || $request->boolean('is_active');
+
             if ($makeActive) {
                 // Nonaktifkan rekening aktif lain milik seller ini terlebih dahulu
                 SellerPayoutAccount::where('seller_id', $user->user_id)

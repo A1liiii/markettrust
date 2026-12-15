@@ -8,12 +8,15 @@ use App\Http\Requests\Seller\StoreListingRequest;
 use App\Http\Requests\Seller\UpdateListingRequest;
 use App\Models\Listing;
 use App\Models\ProductCategory;
+use App\Models\User;
 use App\Services\CatalogCacheService;
 use App\Services\SupabaseStorageService;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -97,21 +100,20 @@ class ListingController extends Controller
         $data['seller_id'] = $sellerId;
 
         $token = $request->input('submission_token');
+        $tokenCacheKey = $token ? "listing_token_processed_{$sellerId}_{$token}" : null;
 
         // 1. Idempotency Token Guard: Mencegah form instance yang sama diproses ganda
-        if ($token) {
-            $tokenCacheKey = "listing_token_processed_{$sellerId}_{$token}";
-            if (Cache::has($tokenCacheKey)) {
-                return redirect()->route('seller.listings.index')
-                    ->with('success', 'Penawaran listing baru berhasil dipublikasikan.');
-            }
+        if ($tokenCacheKey !== null && Cache::has($tokenCacheKey)) {
+            return redirect()->route('seller.listings.index')
+                ->with('success', 'Penawaran listing baru berhasil dipublikasikan.');
         }
 
         // 2. Atomic Lock Per Seller & Payload Hash: Mencegah request ganda serentak
-        $payloadSignature = md5(json_encode([
+        $payloadSignature = md5((string) json_encode([
             $data['variant_id'] ?? null,
             $data['title'] ?? null,
-            $data['price'] ?? null,
+            $data['description'] ?? null,
+            round((float) ($data['price'] ?? 0), 2),
             $data['delivery_method'] ?? null,
             $data['estimated_delivery_value'] ?? null,
             $data['estimated_delivery_unit'] ?? null,
@@ -119,17 +121,25 @@ class ListingController extends Controller
         ]));
         $lockKey = "seller_listing_store_{$sellerId}_{$payloadSignature}";
 
-        $lock = Cache::lock($lockKey, 5);
-
-        if (! $lock->get()) {
-            return redirect()->route('seller.listings.index')
-                ->with('success', 'Penawaran listing baru berhasil dipublikasikan.');
-        }
-
+        $lock = Cache::lock($lockKey, 30);
         $newUploadedUrls = [];
+        $lockAcquired = false;
 
         try {
-            if ($token && Cache::has($tokenCacheKey)) {
+            $lock->block(10);
+            $lockAcquired = true;
+
+            if ($tokenCacheKey !== null && Cache::has($tokenCacheKey)) {
+                return redirect()->route('seller.listings.index')
+                    ->with('success', 'Penawaran listing baru berhasil dipublikasikan.');
+            }
+
+            // 3. Database Deduplication Guard (60 detik) sebelum upload file agar tidak ada unggahan ganda
+            if ($this->findRecentDuplicateListing($sellerId, $data) !== null) {
+                if ($tokenCacheKey !== null) {
+                    Cache::put($tokenCacheKey, true, now()->addMinutes(30));
+                }
+
                 return redirect()->route('seller.listings.index')
                     ->with('success', 'Penawaran listing baru berhasil dipublikasikan.');
             }
@@ -147,12 +157,36 @@ class ListingController extends Controller
             unset($data['submission_token'], $data['images']);
             $data['image_urls'] = ! empty($newUploadedUrls) ? array_values($newUploadedUrls) : null;
 
-            Listing::create($data);
-            $this->catalogCache->forgetUserHasListings($sellerId);
+            // 4. Serialisasi tingkat database per seller + re-check deduplikasi untuk keamanan multi-instance
+            $isDuplicate = DB::transaction(function () use ($sellerId, $data): bool {
+                User::query()
+                    ->where('user_id', $sellerId)
+                    ->lockForUpdate()
+                    ->first();
 
-            if ($token) {
-                Cache::put($tokenCacheKey, true, now()->addMinutes(5));
+                if ($this->findRecentDuplicateListing($sellerId, $data) !== null) {
+                    return true;
+                }
+
+                Listing::create($data);
+
+                return false;
+            });
+
+            if ($isDuplicate) {
+                foreach ($newUploadedUrls as $url) {
+                    $this->storageService->deleteFile($url);
+                }
+            } else {
+                $this->catalogCache->forgetUserHasListings($sellerId);
             }
+
+            if ($tokenCacheKey !== null) {
+                Cache::put($tokenCacheKey, true, now()->addMinutes(30));
+            }
+        } catch (LockTimeoutException) {
+            return redirect()->route('seller.listings.index')
+                ->with('warning', 'Permintaan Anda sedang diproses. Mohon periksa daftar listing Anda.');
         } catch (\Throwable $e) {
             // Rollback gambar yang sudah terunggah jika gagal simpan
             foreach ($newUploadedUrls as $url) {
@@ -163,11 +197,36 @@ class ListingController extends Controller
                 'images' => 'Gagal memproses atau mengunggah lampiran foto: '.$e->getMessage().'. Silakan periksa file dan coba kembali.',
             ]);
         } finally {
-            optional($lock)->release();
+            if ($lockAcquired) {
+                optional($lock)->release();
+            }
         }
 
         return redirect()->route('seller.listings.index')
             ->with('success', 'Penawaran listing baru berhasil dipublikasikan.');
+    }
+
+    /**
+     * Cari listing identik milik seller yang baru saja dibuat dalam jendela 60 detik
+     * untuk mencegah duplikasi akibat spam submit atau multi-instance cache miss.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function findRecentDuplicateListing(int $sellerId, array $data): ?Listing
+    {
+        return Listing::query()
+            ->where('seller_id', $sellerId)
+            ->where('variant_id', (int) $data['variant_id'])
+            ->where('title', (string) $data['title'])
+            ->where('description', (string) $data['description'])
+            ->where('price', round((float) $data['price'], 2))
+            ->where('delivery_method', (string) $data['delivery_method'])
+            ->where('estimated_delivery_value', (int) $data['estimated_delivery_value'])
+            ->where('estimated_delivery_unit', (string) $data['estimated_delivery_unit'])
+            ->where('status', (string) $data['status'])
+            ->where('created_at', '>=', now()->subSeconds(60))
+            ->latest('listing_id')
+            ->first();
     }
 
     /**
