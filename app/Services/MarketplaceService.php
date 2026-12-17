@@ -40,7 +40,10 @@ class MarketplaceService implements MarketplaceServiceInterface
     {
         $query = Listing::query()
             ->active()
-            ->with(['variant.product.category', 'seller']);
+            ->with(['variant.product.category', 'seller'])
+            ->withCount([
+                'transactions as sold_count' => fn ($txQuery) => $txQuery->where('status', 'COMPLETED'),
+            ]);
 
         // 1. Pencarian Kata Kunci (Judul, Deskripsi, Varian, Produk) — case-insensitive
         $query->searchKeyword($filters['q'] ?? null);
