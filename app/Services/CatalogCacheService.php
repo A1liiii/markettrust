@@ -378,4 +378,20 @@ class CatalogCacheService
         Cache::forget(self::userHasListingsKey($userId));
         Cache::forget(self::KEY_HOME_STATS);
     }
+
+    /**
+     * Kunci cache jumlah produk tersimpan (wishlist) per pengguna.
+     */
+    public static function userWishlistCountKey(int $userId): string
+    {
+        return "mt:user:{$userId}:wishlist_count:v1";
+    }
+
+    /**
+     * Bersihkan cache jumlah wishlist milik pengguna tertentu.
+     */
+    public function forgetUserWishlistCount(int $userId): void
+    {
+        Cache::forget(self::userWishlistCountKey($userId));
+    }
 }

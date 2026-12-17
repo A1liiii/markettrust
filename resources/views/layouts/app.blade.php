@@ -72,8 +72,27 @@
                     @auth
                         @php
                             $navbarUnreadNotifs = auth()->user()->notifications()->whereNull('read_at')->count();
+                            $navbarWishlistCount = auth()->user()->isAdmin() ? 0 : auth()->user()->wishlistCount();
                         @endphp
                         <div class="flex items-center gap-2 sm:gap-2.5">
+                            @if (! auth()->user()->isAdmin())
+                                <!-- Wishlist Icon (Desktop, Tablet & Mobile) -->
+                                <a href="{{ route('wishlist.index') }}"
+                                   class="relative p-2 rounded-xl text-slate-600 hover:text-rose-500 hover:bg-white/80 active:scale-95 transition-all duration-200 flex items-center justify-center {{ request()->routeIs('wishlist.*') ? 'text-rose-600 bg-white/80 shadow-xs' : '' }}"
+                                   title="Produk Tersimpan (Wishlist)"
+                                   aria-label="Produk Tersimpan"
+                                   data-cy="nav-wishlist">
+                                    <svg class="w-5 h-5" fill="{{ request()->routeIs('wishlist.*') ? 'currentColor' : 'none' }}" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+                                    </svg>
+                                    <span id="nav-wishlist-count-badge"
+                                          class="{{ $navbarWishlistCount > 0 ? '' : 'hidden' }} absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 text-[10px] font-bold leading-tight text-white bg-indigo-600 rounded-full flex items-center justify-center border-2 border-white shadow-xs"
+                                          data-cy="nav-wishlist-badge">
+                                        {{ $navbarWishlistCount > 99 ? '99+' : $navbarWishlistCount }}
+                                    </span>
+                                </a>
+                            @endif
+
                             <!-- Notification Bell Icon (Desktop, Tablet & Mobile) -->
                             <div class="relative" id="navbar-notif-wrapper">
                                 <a href="{{ route('notifications.index') }}"
@@ -161,6 +180,11 @@
                 <a href="{{ route('transactions.index') }}" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-white/80 hover:text-indigo-600 text-slate-700 transition {{ request()->routeIs('transactions.*') ? 'bg-indigo-50/80 text-indigo-600 font-semibold' : '' }}" data-cy="nav-transactions-mobile">
                     Transaksi Saya
                 </a>
+                @if (! auth()->user()->isAdmin())
+                    <a href="{{ route('wishlist.index') }}" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-white/80 hover:text-indigo-600 text-slate-700 transition {{ request()->routeIs('wishlist.*') ? 'bg-indigo-50/80 text-indigo-600 font-semibold' : '' }}" data-cy="nav-wishlist-mobile">
+                        Produk Tersimpan
+                    </a>
+                @endif
                 @if (auth()->user()->hasListings())
                     <a href="{{ route('seller.listings.index') }}" class="block px-3 py-2 rounded-xl text-sm font-medium hover:bg-white/80 hover:text-indigo-600 text-slate-700 transition {{ request()->routeIs('seller.listings.*') ? 'bg-indigo-50/80 text-indigo-600 font-semibold' : '' }}">
                         Listing
@@ -268,6 +292,19 @@
         alert.classList.add('is-dismissing');
         setTimeout(() => alert.remove(), 240);
     }
+
+    window.syncNavbarWishlistBadge = function (count) {
+        const badge = document.getElementById('nav-wishlist-count-badge');
+        if (!badge) return;
+        const numericCount = Number(count) || 0;
+        if (numericCount > 0) {
+            badge.textContent = numericCount > 99 ? '99+' : String(numericCount);
+            badge.classList.remove('hidden');
+        } else {
+            badge.textContent = '0';
+            badge.classList.add('hidden');
+        }
+    };
 
     document.addEventListener('DOMContentLoaded', function () {
         const mobileToggle = document.getElementById('mobile-menu-toggle');

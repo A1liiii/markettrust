@@ -302,100 +302,139 @@
             @if ($listings->count() > 0)
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="marketplace-grid" data-cy="marketplace-grid">
                     @foreach ($listings as $listing)
-                        <a
-                            href="{{ route('marketplace.show', $listing) }}"
-                            class="glass-card glass-card-interactive flex flex-col justify-between overflow-hidden group border border-white/80 hover:border-indigo-300 transition-all duration-300 cursor-pointer text-left block"
+                        @php
+                            $isOwnListing = auth()->check() && (int) auth()->id() === (int) $listing->seller_id;
+                            $isSaved = ! empty($wishlistedListingIds[(int) $listing->listing_id]);
+                        @endphp
+                        <div
+                            class="relative glass-card glass-card-interactive flex flex-col justify-between overflow-hidden group border border-white/80 hover:border-indigo-300 transition-all duration-300 text-left"
                             data-cy="listing-card-{{ $listing->listing_id }}"
                         >
-                            <!-- Image Header / Fallback Cover -->
-                            <div class="relative aspect-[16/10] bg-gradient-to-tr from-slate-100 via-slate-50 to-indigo-50/40 border-b border-slate-100 flex items-center justify-center overflow-hidden">
-                                <!-- Centered Fallback Placeholder (Always present in background) -->
-                                <div class="absolute inset-0 flex flex-col items-center justify-center text-slate-400 p-4 pt-7 pb-6 text-center pointer-events-none">
-                                    <div class="w-10 h-10 rounded-xl bg-indigo-50/80 border border-indigo-100 flex items-center justify-center mb-1 text-indigo-500 shadow-2xs">
-                                        <svg class="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
-                                        </svg>
-                                    </div>
-                                    <span class="text-[11px] font-bold text-slate-600 uppercase tracking-wider truncate max-w-[150px]">
-                                        {{ $listing->variant?->product?->product_name ?? 'Digital Item' }}
-                                    </span>
-                                </div>
-
-                                @if ($listing->cover_image_url)
-                                    <img
-                                        src="{{ $listing->cover_image_url }}"
-                                        alt="{{ $listing->title }}"
-                                        class="relative z-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                                        loading="lazy"
-                                        onerror="this.style.display='none';"
+                            @if (! $isOwnListing && (! auth()->check() || ! auth()->user()->isAdmin()))
+                                @auth
+                                    <button
+                                        type="button"
+                                        class="wishlist-toggle-btn absolute top-2 right-2 z-20 w-8 h-8 rounded-full bg-white/95 hover:bg-white shadow-md border flex items-center justify-center transition active:scale-95 cursor-pointer {{ $isSaved ? 'text-rose-500 border-rose-200' : 'text-slate-400 hover:text-rose-500 border-slate-200/80' }}"
+                                        data-toggle-url="{{ route('wishlist.toggle', $listing) }}"
+                                        data-saved="{{ $isSaved ? 'true' : 'false' }}"
+                                        aria-pressed="{{ $isSaved ? 'true' : 'false' }}"
+                                        aria-label="{{ $isSaved ? 'Hapus dari daftar tersimpan' : 'Simpan produk ke wishlist' }}"
+                                        title="{{ $isSaved ? 'Tersimpan di Wishlist (klik untuk hapus)' : 'Simpan ke Wishlist' }}"
+                                        data-cy="btn-wishlist-toggle-{{ $listing->listing_id }}"
                                     >
-                                @endif
-
-                                <!-- Category & Delivery Badge Overlays -->
-                                <div class="absolute top-2 left-2 right-2 z-10 flex flex-wrap gap-1 pointer-events-none">
-                                    <span class="px-2 py-0.5 rounded-md bg-white/95 backdrop-blur-sm text-[11px] font-bold text-indigo-700 shadow-sm border border-indigo-200/80" data-cy="card-category-badge">
-                                        {{ $listing->variant?->product?->category?->category_name ?? 'Item' }}
-                                    </span>
-                                </div>
-
-                                <div class="absolute bottom-2 right-2">
-                                    <span class="px-2 py-0.5 rounded-md bg-slate-900/80 backdrop-blur-sm text-[10px] font-medium text-white shadow-2xs flex items-center gap-1">
-                                        <svg class="w-2.5 h-2.5 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
-                                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/>
+                                        <svg class="w-4 h-4 wishlist-heart-icon" fill="{{ $isSaved ? 'currentColor' : 'none' }}" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
                                         </svg>
-                                        {{ $listing->estimated_delivery_formatted }}
-                                    </span>
-                                </div>
-                            </div>
+                                    </button>
+                                @else
+                                    <a
+                                        href="{{ route('login') }}"
+                                        class="absolute top-2 right-2 z-20 w-8 h-8 rounded-full bg-white/95 hover:bg-white text-slate-400 hover:text-rose-500 shadow-md border border-slate-200/80 flex items-center justify-center transition active:scale-95"
+                                        aria-label="Masuk untuk menyimpan produk ke wishlist"
+                                        title="Masuk untuk menyimpan ke Wishlist"
+                                        data-cy="btn-wishlist-login-{{ $listing->listing_id }}"
+                                    >
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+                                        </svg>
+                                    </a>
+                                @endauth
+                            @endif
 
-                            <!-- Body Content -->
-                            <div class="p-3.5 flex-1 flex flex-col justify-between space-y-2.5">
-                                <div>
-                                    <div class="text-[11px] font-medium text-slate-600 mb-0.5 flex items-center gap-1">
-                                        <span class="truncate max-w-[120px]">{{ $listing->variant?->product?->product_name }}</span>
-                                        <span class="text-slate-400" aria-hidden="true">&bull;</span>
-                                        <span class="text-indigo-700 font-semibold truncate max-w-[100px]">{{ $listing->variant?->variant_name }}</span>
-                                    </div>
-                                    <h3 class="font-bold text-slate-900 text-sm leading-snug line-clamp-2 group-hover:text-indigo-600 transition-colors" data-cy="listing-card-title-{{ $listing->listing_id }}">
-                                        {{ $listing->title }}
-                                    </h3>
-                                    <p class="text-xs text-slate-500 line-clamp-1 mt-1 leading-relaxed">
-                                        {{ $listing->description }}
-                                    </p>
-                                </div>
-
-                                <!-- Price & Seller Footer -->
-                                <div class="pt-2.5 border-t border-slate-100 flex items-end justify-between gap-2">
-                                    <div>
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Harga</span>
-                                        <span class="text-base font-extrabold text-slate-900" data-cy="listing-card-price-{{ $listing->listing_id }}">
-                                            Rp {{ number_format($listing->buyer_total, 0, ',', '.') }}
+                            <a
+                                href="{{ route('marketplace.show', $listing) }}"
+                                class="flex flex-col justify-between flex-1 cursor-pointer text-left"
+                            >
+                                <!-- Image Header / Fallback Cover -->
+                                <div class="relative aspect-[16/10] bg-gradient-to-tr from-slate-100 via-slate-50 to-indigo-50/40 border-b border-slate-100 flex items-center justify-center overflow-hidden">
+                                    <!-- Centered Fallback Placeholder (Always present in background) -->
+                                    <div class="absolute inset-0 flex flex-col items-center justify-center text-slate-400 p-4 pt-7 pb-6 text-center pointer-events-none">
+                                        <div class="w-10 h-10 rounded-xl bg-indigo-50/80 border border-indigo-100 flex items-center justify-center mb-1 text-indigo-500 shadow-2xs">
+                                            <svg class="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+                                            </svg>
+                                        </div>
+                                        <span class="text-[11px] font-bold text-slate-600 uppercase tracking-wider truncate max-w-[150px]">
+                                            {{ $listing->variant?->product?->product_name ?? 'Digital Item' }}
                                         </span>
                                     </div>
-                                    <div class="text-right">
-                                        <div class="text-[11px] font-semibold text-slate-700 truncate max-w-[100px]">
-                                            @<span>{{ $listing->seller?->username }}</span>
+
+                                    @if ($listing->cover_image_url)
+                                        <img
+                                            src="{{ $listing->cover_image_url }}"
+                                            alt="{{ $listing->title }}"
+                                            class="relative z-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                            loading="lazy"
+                                            onerror="this.style.display='none';"
+                                        >
+                                    @endif
+
+                                    <!-- Category & Delivery Badge Overlays -->
+                                    <div class="absolute top-2 left-2 right-12 z-10 flex flex-wrap gap-1 pointer-events-none">
+                                        <span class="px-2 py-0.5 rounded-md bg-white/95 backdrop-blur-sm text-[11px] font-bold text-indigo-700 shadow-sm border border-indigo-200/80" data-cy="card-category-badge">
+                                            {{ $listing->variant?->product?->category?->category_name ?? 'Item' }}
+                                        </span>
+                                    </div>
+
+                                    <div class="absolute bottom-2 right-2">
+                                        <span class="px-2 py-0.5 rounded-md bg-slate-900/80 backdrop-blur-sm text-[10px] font-medium text-white shadow-2xs flex items-center gap-1">
+                                            <svg class="w-2.5 h-2.5 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
+                                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/>
+                                            </svg>
+                                            {{ $listing->estimated_delivery_formatted }}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Body Content -->
+                                <div class="p-3.5 flex-1 flex flex-col justify-between space-y-2.5">
+                                    <div>
+                                        <div class="text-[11px] font-medium text-slate-600 mb-0.5 flex items-center gap-1">
+                                            <span class="truncate max-w-[120px]">{{ $listing->variant?->product?->product_name }}</span>
+                                            <span class="text-slate-400" aria-hidden="true">&bull;</span>
+                                            <span class="text-indigo-700 font-semibold truncate max-w-[100px]">{{ $listing->variant?->variant_name }}</span>
                                         </div>
-                                        <div class="text-[10px] text-emerald-600 font-medium">
-                                            ✓ {{ $listing->seller?->seller_transactions_count ?? 0 }} Terjual
+                                        <h3 class="font-bold text-slate-900 text-sm leading-snug line-clamp-2 group-hover:text-indigo-600 transition-colors" data-cy="listing-card-title-{{ $listing->listing_id }}">
+                                            {{ $listing->title }}
+                                        </h3>
+                                        <p class="text-xs text-slate-500 line-clamp-1 mt-1 leading-relaxed">
+                                            {{ $listing->description }}
+                                        </p>
+                                    </div>
+
+                                    <!-- Price & Seller Footer -->
+                                    <div class="pt-2.5 border-t border-slate-100 flex items-end justify-between gap-2">
+                                        <div>
+                                            <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Harga</span>
+                                            <span class="text-base font-extrabold text-slate-900" data-cy="listing-card-price-{{ $listing->listing_id }}">
+                                                Rp {{ number_format($listing->buyer_total, 0, ',', '.') }}
+                                            </span>
+                                        </div>
+                                        <div class="text-right">
+                                            <div class="text-[11px] font-semibold text-slate-700 truncate max-w-[100px]">
+                                                @<span>{{ $listing->seller?->username }}</span>
+                                            </div>
+                                            <div class="text-[10px] text-emerald-600 font-medium">
+                                                ✓ {{ $listing->seller?->seller_transactions_count ?? 0 }} Terjual
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
 
-                            <!-- Card Action Button -->
-                            <div class="px-3.5 pb-3.5 pt-0.5">
-                                <span
-                                    class="w-full glass-btn-primary py-1.5 text-xs font-semibold flex items-center justify-center gap-1.5 group-hover:bg-indigo-700 transition"
-                                    data-cy="btn-view-listing-{{ $listing->listing_id }}"
-                                >
-                                    <span>Lihat Rincian</span>
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
-                                    </svg>
-                                </span>
-                            </div>
-                        </a>
+                                <!-- Card Action Button -->
+                                <div class="px-3.5 pb-3.5 pt-0.5">
+                                    <span
+                                        class="w-full glass-btn-primary py-1.5 text-xs font-semibold flex items-center justify-center gap-1.5 group-hover:bg-indigo-700 transition"
+                                        data-cy="btn-view-listing-{{ $listing->listing_id }}"
+                                    >
+                                        <span>Lihat Rincian</span>
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+                                        </svg>
+                                    </span>
+                                </div>
+                            </a>
+                        </div>
                     @endforeach
                 </div>
             @else
@@ -552,6 +591,71 @@ document.addEventListener('DOMContentLoaded', function () {
         if (panel && !panel.contains(e.target) && toggleBtn && !toggleBtn.contains(e.target)) {
             closeProductDropdown();
         }
+    });
+
+    // Wishlist AJAX toggle pada kartu Marketplace (MTG-10)
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    document.querySelectorAll('.wishlist-toggle-btn').forEach(function (btn) {
+        btn.addEventListener('click', async function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+
+            if (btn.dataset.loading === 'true') {
+                return;
+            }
+
+            btn.dataset.loading = 'true';
+            const toggleUrl = btn.getAttribute('data-toggle-url');
+
+            try {
+                const response = await fetch(toggleUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+
+                if (response.status === 401) {
+                    window.location.href = "{{ route('login') }}";
+                    return;
+                }
+
+                if (!response.ok) {
+                    return;
+                }
+
+                const data = await response.json();
+                const isSaved = Boolean(data.saved);
+                const icon = btn.querySelector('.wishlist-heart-icon');
+
+                btn.dataset.saved = isSaved ? 'true' : 'false';
+                btn.setAttribute('aria-pressed', isSaved ? 'true' : 'false');
+                btn.setAttribute('aria-label', isSaved ? 'Hapus dari daftar tersimpan' : 'Simpan produk ke wishlist');
+                btn.setAttribute('title', isSaved ? 'Tersimpan di Wishlist (klik untuk hapus)' : 'Simpan ke Wishlist');
+
+                if (isSaved) {
+                    btn.classList.remove('text-slate-400', 'hover:text-rose-500', 'border-slate-200/80');
+                    btn.classList.add('text-rose-500', 'border-rose-200');
+                    if (icon) {
+                        icon.setAttribute('fill', 'currentColor');
+                    }
+                } else {
+                    btn.classList.remove('text-rose-500', 'border-rose-200');
+                    btn.classList.add('text-slate-400', 'hover:text-rose-500', 'border-slate-200/80');
+                    if (icon) {
+                        icon.setAttribute('fill', 'none');
+                    }
+                }
+
+                if (typeof window.syncNavbarWishlistBadge === 'function') {
+                    window.syncNavbarWishlistBadge(data.wishlist_count ?? 0);
+                }
+            } finally {
+                btn.dataset.loading = 'false';
+            }
+        });
     });
 });
 </script>

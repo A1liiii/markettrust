@@ -30,6 +30,7 @@ use App\Http\Controllers\TransactionCancellationController;
 use App\Http\Controllers\TransactionConfirmationController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\TransactionDeliveryController;
+use App\Http\Controllers\WishlistController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -106,6 +107,11 @@ Route::middleware(['auth', 'active_account'])->group(function () {
     // Checkout Marketplace & Detail Transaksi Kesepakatan
     Route::get('/marketplace/{listing}/checkout', [MarketplaceCheckoutController::class, 'review'])->name('marketplace.checkout.review');
     Route::post('/marketplace/{listing}/checkout', [MarketplaceCheckoutController::class, 'confirm'])->name('marketplace.checkout.confirm');
+
+    // Produk Tersimpan (Wishlist - MTG-10)
+    Route::get('/wishlist', [WishlistController::class, 'index'])->name('wishlist.index');
+    Route::post('/wishlist/{listing}/toggle', [WishlistController::class, 'toggle'])->name('wishlist.toggle');
+    Route::delete('/wishlist/{listing}', [WishlistController::class, 'destroy'])->name('wishlist.destroy');
     Route::get('/transactions', [TransactionController::class, 'index'])->name('transactions.index');
     Route::get('/transactions/{transaction}', [TransactionController::class, 'show'])->name('transactions.show');
     Route::post('/transactions/{transaction}/payment-token', [PaymentController::class, 'createSnapToken'])->name('transactions.payment-token');

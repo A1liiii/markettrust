@@ -27,6 +27,8 @@ class User extends Authenticatable
 
     protected ?bool $cachedHasListings = null;
 
+    protected ?int $cachedWishlistCount = null;
+
     protected ?int $cachedSellerTransactionsCount = null;
 
     /**
@@ -321,6 +323,35 @@ class User extends Authenticatable
             60,
             fn (): bool => $this->listings()->exists()
         );
+    }
+
+    /**
+     * Total produk digital yang tersimpan di wishlist milik pengguna (ter-cache 60 detik).
+     */
+    public function wishlistCount(): int
+    {
+        if ($this->user_id === null) {
+            return 0;
+        }
+
+        if ($this->cachedWishlistCount !== null) {
+            return $this->cachedWishlistCount;
+        }
+
+        if ($this->relationLoaded('wishlists')) {
+            return $this->cachedWishlistCount = $this->wishlists->count();
+        }
+
+        return $this->cachedWishlistCount = (int) Cache::remember(
+            CatalogCacheService::userWishlistCountKey((int) $this->user_id),
+            60,
+            fn (): int => $this->wishlists()->count()
+        );
+    }
+
+    public function wishlists(): HasMany
+    {
+        return $this->hasMany(Wishlist::class, 'user_id', 'user_id');
     }
 
     public function listings(): HasMany

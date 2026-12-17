@@ -202,6 +202,28 @@
                                         </svg>
                                         <span>Hubungi Penjual</span>
                                     </a>
+
+                                    @if (! auth()->user()->isAdmin())
+                                        @php
+                                            $savedInWishlist = (bool) ($isWishlisted ?? false);
+                                        @endphp
+                                        <form action="{{ route('wishlist.toggle', $listing) }}" method="POST" id="wishlist-detail-form">
+                                            @csrf
+                                            <button
+                                                type="submit"
+                                                id="btn-wishlist-detail-toggle"
+                                                data-saved="{{ $savedInWishlist ? 'true' : 'false' }}"
+                                                aria-pressed="{{ $savedInWishlist ? 'true' : 'false' }}"
+                                                class="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 border transition cursor-pointer {{ $savedInWishlist ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200' : 'bg-white/80 hover:bg-white text-slate-700 hover:text-rose-600 border-slate-200/90' }}"
+                                                data-cy="btn-wishlist-detail-toggle"
+                                            >
+                                                <svg class="w-4 h-4 {{ $savedInWishlist ? 'text-rose-500' : 'text-slate-400' }}" id="wishlist-detail-icon" fill="{{ $savedInWishlist ? 'currentColor' : 'none' }}" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+                                                </svg>
+                                                <span id="wishlist-detail-label">{{ $savedInWishlist ? 'Tersimpan di Wishlist' : 'Simpan ke Wishlist' }}</span>
+                                            </button>
+                                        </form>
+                                    @endif
                                 @endif
                             @else
                                 <a
@@ -216,6 +238,16 @@
                                     class="w-full glass-btn-secondary py-2.5 text-center text-xs sm:text-sm font-semibold flex items-center justify-center gap-2"
                                 >
                                     <span>Masuk untuk Chat Penjual</span>
+                                </a>
+                                <a
+                                    href="{{ route('login') }}"
+                                    class="w-full py-2.5 px-4 rounded-xl bg-white/80 hover:bg-white text-slate-700 hover:text-rose-600 border border-slate-200/90 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition"
+                                    data-cy="btn-wishlist-login-detail"
+                                >
+                                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+                                    </svg>
+                                    <span>Simpan ke Wishlist</span>
                                 </a>
                             @endauth
                         @else
@@ -307,6 +339,79 @@ document.addEventListener('DOMContentLoaded', function () {
                     this.classList.remove('border-transparent', 'opacity-70');
                 }
             });
+        });
+    }
+
+    // Wishlist AJAX toggle pada halaman detail produk (MTG-10)
+    const wishlistForm = document.getElementById('wishlist-detail-form');
+    const wishlistBtn = document.getElementById('btn-wishlist-detail-toggle');
+    const wishlistIcon = document.getElementById('wishlist-detail-icon');
+    const wishlistLabel = document.getElementById('wishlist-detail-label');
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+    if (wishlistForm && wishlistBtn) {
+        wishlistForm.addEventListener('submit', async function (event) {
+            event.preventDefault();
+
+            if (wishlistBtn.dataset.loading === 'true') {
+                return;
+            }
+
+            wishlistBtn.dataset.loading = 'true';
+
+            try {
+                const response = await fetch(wishlistForm.action, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+
+                if (!response.ok) {
+                    wishlistForm.submit();
+                    return;
+                }
+
+                const data = await response.json();
+                const isSaved = Boolean(data.saved);
+
+                wishlistBtn.dataset.saved = isSaved ? 'true' : 'false';
+                wishlistBtn.setAttribute('aria-pressed', isSaved ? 'true' : 'false');
+
+                if (isSaved) {
+                    wishlistBtn.classList.remove('bg-white/80', 'hover:bg-white', 'text-slate-700', 'hover:text-rose-600', 'border-slate-200/90');
+                    wishlistBtn.classList.add('bg-rose-50', 'hover:bg-rose-100', 'text-rose-700', 'border-rose-200');
+                    if (wishlistIcon) {
+                        wishlistIcon.classList.remove('text-slate-400');
+                        wishlistIcon.classList.add('text-rose-500');
+                        wishlistIcon.setAttribute('fill', 'currentColor');
+                    }
+                    if (wishlistLabel) {
+                        wishlistLabel.textContent = 'Tersimpan di Wishlist';
+                    }
+                } else {
+                    wishlistBtn.classList.remove('bg-rose-50', 'hover:bg-rose-100', 'text-rose-700', 'border-rose-200');
+                    wishlistBtn.classList.add('bg-white/80', 'hover:bg-white', 'text-slate-700', 'hover:text-rose-600', 'border-slate-200/90');
+                    if (wishlistIcon) {
+                        wishlistIcon.classList.remove('text-rose-500');
+                        wishlistIcon.classList.add('text-slate-400');
+                        wishlistIcon.setAttribute('fill', 'none');
+                    }
+                    if (wishlistLabel) {
+                        wishlistLabel.textContent = 'Simpan ke Wishlist';
+                    }
+                }
+
+                if (typeof window.syncNavbarWishlistBadge === 'function') {
+                    window.syncNavbarWishlistBadge(data.wishlist_count ?? 0);
+                }
+            } catch (err) {
+                wishlistForm.submit();
+            } finally {
+                wishlistBtn.dataset.loading = 'false';
+            }
         });
     }
 });
