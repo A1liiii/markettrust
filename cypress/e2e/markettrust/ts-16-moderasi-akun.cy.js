@@ -91,7 +91,7 @@ describe('TS-16 — Pelaporan Akun & Moderasi User', () => {
   it('TC-14-02 — Admin Meninjau Kasus Pelaporan dan Menutup Laporan Palsu (DISMISSED)', function () {
     const data = JSON.parse(this.seedData);
     cy.loginByForm('admin_moderator', 'password123');
-    cy.visit('/admin/users');
+    cy.visit('/admin/users?tab=reports');
 
     cy.get(`[data-cy="btn-review-case-${data.report_id}"]`).should('be.visible').click();
     cy.get('#admin-case-modal').should('be.visible');
@@ -106,7 +106,7 @@ describe('TS-16 — Pelaporan Akun & Moderasi User', () => {
     cy.get('[data-cy="btn-action-dismiss"]').click();
 
     // Verifikasi kembali ke halaman admin dengan alert sukses dismiss
-    cy.contains('DISMISSED').should('be.visible');
+    cy.contains('telah ditolak').should('be.visible');
   });
 
   it('TC-14-03 — Admin Menjatuhkan Sanksi dan Mengubah Status Reputasi Menjadi PROBLEMATIC', function () {
@@ -130,7 +130,7 @@ describe('TS-16 — Pelaporan Akun & Moderasi User', () => {
     `).then((res) => {
       const reportId = JSON.parse(res).report_id;
       cy.loginByForm('admin_moderator', 'password123');
-      cy.visit('/admin/users');
+      cy.visit('/admin/users?tab=reports');
 
       cy.get(`[data-cy="btn-review-case-${reportId}"]`).should('be.visible').click();
       cy.get('#admin-case-modal').should('be.visible');

@@ -146,7 +146,7 @@ describe('TS-12: Konfirmasi Penerimaan & Auto-Confirm', { testIsolation: false }
     cy.get('[data-cy="btn-modal-confirm-submit"]').click();
 
     // Verifikasi pesan sukses dan status menjadi Dikonfirmasi
-    cy.contains('Pesanan berhasil dikonfirmasi').should('be.visible');
+    cy.get('[data-cy="alert-success"]').should('be.visible').and('contain', 'Pesanan berhasil dikonfirmasi');
     cy.get('[data-cy="transaction-status-badge"]').should('contain', 'Dikonfirmasi');
     cy.get('[data-cy="confirmed-status-banner"]').should('be.visible');
     cy.get('[data-cy="confirmed-status-banner"]').should('contain', 'Siap Payout');

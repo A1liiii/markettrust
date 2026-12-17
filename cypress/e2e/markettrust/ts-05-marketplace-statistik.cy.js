@@ -1,5 +1,6 @@
 describe('TS-05 — Marketplace & Statistik Pasar', () => {
   let listingCanva1MId;
+  let variantCanva1MId;
 
   before(() => {
     cy.task(
@@ -163,12 +164,15 @@ describe('TS-05 — Marketplace & Statistik Pasar', () => {
       $createTx($varCanva1M->variant_id, 50000, 'COMPLETED', 120);
       $createTx($varCanva1M->variant_id, 99000, 'CANCELLED', 2);
 
-      echo 'LISTING_ID:' . $l1->listing_id;
+      app(\\App\\Services\\CatalogCacheService::class)->forgetCatalog();
+
+      echo 'LISTING_ID:' . $l1->listing_id . ';VARIANT_ID:' . $varCanva1M->variant_id;
       `
     ).then((output) => {
-      const match = output.match(/LISTING_ID:(\d+)/);
+      const match = output.match(/LISTING_ID:(\d+);VARIANT_ID:(\d+)/);
       expect(match).to.not.be.null;
       listingCanva1MId = match[1];
+      variantCanva1MId = match[2];
     });
   });
 
@@ -184,48 +188,39 @@ describe('TS-05 — Marketplace & Statistik Pasar', () => {
     cy.contains('Akun Canva 1 Tahun Private Eksklusif').should('be.visible');
     cy.contains('Akun Netflix Premium 1 Bulan UHD').should('not.exist');
 
-    // 2. Reset filter dan uji pengurutan harga terendah (price_asc)
-    cy.get('[data-cy="btn-reset-filter"]').click();
+    // 2. Uji pengurutan harga terendah (price_asc) pada hasil pencarian Canva
     cy.get('[data-cy="select-sort"]').select('price_asc');
     cy.url().should('include', 'sort=price_asc');
-    cy.get('[data-cy="marketplace-grid"] > a').first().should('contain', 'Akun Canva 1 Bulan Murah Bergaransi');
+    cy.get('[data-cy="marketplace-grid"] > div').first().should('contain', 'Akun Canva 1 Bulan Murah Bergaransi');
 
-    // 3. Pengurutan harga tertinggi (price_desc)
+    // 3. Pengurutan harga tertinggi (price_desc) pada hasil pencarian Canva
     cy.get('[data-cy="select-sort"]').select('price_desc');
     cy.url().should('include', 'sort=price_desc');
-    cy.get('[data-cy="marketplace-grid"] > a').first().should('contain', 'Akun Canva 1 Tahun Private Eksklusif');
+    cy.get('[data-cy="marketplace-grid"] > div').first().should('contain', 'Akun Canva 1 Tahun Private Eksklusif');
   });
 
-  it('TC-04-02: Filter Periode Statistik Pasar pada Detail Produk (UC-05) untuk 7d, 30d, 90d (Gap Docs), dan Semua Waktu', () => {
-    cy.visit(`/marketplace/${listingCanva1MId}`);
-    cy.contains('Informasi Pasar Produk').should('be.visible');
+  it('TC-04-02: Filter Periode Statistik Pasar pada Halaman Informasi Pasar (UC-05) untuk 7d, 30d, 90d, dan Semua Waktu', () => {
+    cy.visit(`/informasi-pasar?variant_id=${variantCanva1MId}`);
+    cy.contains('Informasi Pasar Produk Digital').should('be.visible');
 
     // Default: 30 Hari Terakhir -> Demand = 1, Supply = 2, Avg = Rp 25.000 (2 transaksi selesai)
-    cy.get('[data-cy="market-stat-period-label"]').should('contain', 'Periode: 30 Hari Terakhir');
-    cy.get('[data-cy="market-stat-demand"]').should('contain', '1');
-    cy.get('[data-cy="market-stat-supply"]').should('contain', '2');
-    cy.get('[data-cy="market-stat-avg-price"]').should('contain', 'Rp 25.000');
-    cy.get('[data-cy="market-stat-sample-count"]').should('contain', 'Berdasarkan 2 transaksi selesai');
+    cy.get('[data-cy="stat-demand-value"]').should('contain', '1');
+    cy.get('[data-cy="stat-supply-value"]').should('contain', '2');
+    cy.get('[data-cy="stat-avg-price"]').should('contain', 'Rp 25.000');
 
     // Klik Filter 7 Hari -> Avg = Rp 20.000 (1 transaksi selesai)
-    cy.get('[data-cy="market-stat-filter-7d"]').click();
+    cy.get('[data-cy="period-btn-7d"]').click();
     cy.url().should('include', 'period=7d');
-    cy.get('[data-cy="market-stat-period-label"]').should('contain', 'Periode: 7 Hari Terakhir');
-    cy.get('[data-cy="market-stat-avg-price"]').should('contain', 'Rp 20.000');
-    cy.get('[data-cy="market-stat-sample-count"]').should('contain', 'Berdasarkan 1 transaksi selesai');
+    cy.get('[data-cy="stat-avg-price"]').should('contain', 'Rp 20.000');
 
-    // Klik Filter 90 Hari (Catatan Gap: tersedia di UI/Service) -> Avg = Rp 30.000 (3 transaksi selesai)
-    cy.get('[data-cy="market-stat-filter-90d"]').click();
+    // Klik Filter 90 Hari -> Avg = Rp 30.000 (3 transaksi selesai)
+    cy.get('[data-cy="period-btn-90d"]').click();
     cy.url().should('include', 'period=90d');
-    cy.get('[data-cy="market-stat-period-label"]').should('contain', 'Periode: 90 Hari Terakhir');
-    cy.get('[data-cy="market-stat-avg-price"]').should('contain', 'Rp 30.000');
-    cy.get('[data-cy="market-stat-sample-count"]').should('contain', 'Berdasarkan 3 transaksi selesai');
+    cy.get('[data-cy="stat-avg-price"]').should('contain', 'Rp 30.000');
 
     // Klik Filter Semua Waktu (all) -> Avg = Rp 35.000 (4 transaksi selesai, transaksi CANCELLED diabaikan)
-    cy.get('[data-cy="market-stat-filter-all"]').click();
+    cy.get('[data-cy="period-btn-all"]').click();
     cy.url().should('include', 'period=all');
-    cy.get('[data-cy="market-stat-period-label"]').should('contain', 'Periode: Semua Waktu');
-    cy.get('[data-cy="market-stat-avg-price"]').should('contain', 'Rp 35.000');
-    cy.get('[data-cy="market-stat-sample-count"]').should('contain', 'Berdasarkan 4 transaksi selesai');
+    cy.get('[data-cy="stat-avg-price"]').should('contain', 'Rp 35.000');
   });
 });

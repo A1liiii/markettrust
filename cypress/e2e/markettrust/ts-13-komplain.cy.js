@@ -162,7 +162,7 @@ describe('TS-13: Komplain & Sengketa (Dispute)', { testIsolation: false }, () =>
     cy.get('[data-cy="btn-submit-complaint"]').click();
 
     // Verifikasi pesan sukses dan status menjadi Dalam Sengketa
-    cy.contains('Komplain resmi berhasil diajukan').should('be.visible');
+    cy.get('[data-cy="alert-success"]').should('be.visible').and('contain', 'Komplain resmi berhasil diajukan');
     cy.get('[data-cy="transaction-status-badge"]').should('contain', 'Dalam Sengketa');
     cy.get('[data-cy="dispute-workflow-card"]').should('be.visible');
 
@@ -232,7 +232,7 @@ describe('TS-13: Komplain & Sengketa (Dispute)', { testIsolation: false }, () =>
 
     // Kunjungi halaman detail sengketa admin
     cy.visit(`/admin/disputes/${complaintPayoutId}`);
-    cy.contains('Investigasi Sengketa Transaksi').should('be.visible');
+    cy.contains('Detail Komplain Transaksi').should('be.visible');
 
     // Kirim permintaan bukti tambahan
     cy.get('[data-cy="form-request-evidence"]').should('be.visible');
@@ -254,9 +254,8 @@ describe('TS-13: Komplain & Sengketa (Dispute)', { testIsolation: false }, () =>
     cy.get('[data-cy="btn-submit-decision"]').click();
 
     // Verifikasi status sengketa resolved dan antrean payout terdaftar
-    cy.contains('Keputusan sengketa berhasil ditetapkan').should('be.visible');
-    cy.get('[data-cy="admin-resolved-summary-card"]').should('be.visible');
-    cy.contains('PAYOUT').should('be.visible');
+    cy.contains('Putusan komplain berhasil ditetapkan').should('be.visible');
+    cy.get('[data-cy="admin-resolved-summary-card"]').should('be.visible').and('contain', 'Pencairan ke Penjual');
 
     // Verifikasi status transaksi di database menjadi CONFIRMED
     cy.task('execPhp', `
@@ -295,9 +294,8 @@ describe('TS-13: Komplain & Sengketa (Dispute)', { testIsolation: false }, () =>
       cy.get('[data-cy="btn-submit-decision"]').click();
 
       // Verifikasi status sengketa resolved REFUND
-      cy.contains('Keputusan sengketa berhasil ditetapkan').should('be.visible');
-      cy.get('[data-cy="admin-resolved-summary-card"]').should('be.visible');
-      cy.contains('REFUND').should('be.visible');
+      cy.contains('Putusan komplain berhasil ditetapkan').should('be.visible');
+      cy.get('[data-cy="admin-resolved-summary-card"]').should('be.visible').and('contain', 'Pengembalian ke Pembeli');
 
       // Verifikasi status transaksi di database menjadi REFUNDED
       cy.task('execPhp', `

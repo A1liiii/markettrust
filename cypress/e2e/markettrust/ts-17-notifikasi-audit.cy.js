@@ -79,6 +79,9 @@ describe('TS-17 — Notifikasi & Jejak Audit', () => {
         ]
       );
 
+      \\Illuminate\\Support\\Facades\\Cache::forget('mt:admin:audit:actions:v1');
+      \\Illuminate\\Support\\Facades\\Cache::forget('mt:admin:audit:entity_types:v1');
+
       echo json_encode([
         'user_id' => $user->user_id,
         'username' => $user->username,
@@ -160,7 +163,7 @@ describe('TS-17 — Notifikasi & Jejak Audit', () => {
     cy.get('[data-cy="btn-submit-filter"]').click();
 
     cy.url().should('include', 'action=ACCOUNT_REPORT_RESOLVED');
-    cy.get('[data-cy="audit-table-body"]').should('contain.text', 'ACCOUNT_REPORT_RESOLVED');
+    cy.get('[data-cy="audit-table-body"]').should('contain.text', 'Keputusan Moderasi Akun');
   });
 });
 

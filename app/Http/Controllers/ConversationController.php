@@ -34,6 +34,10 @@ class ConversationController extends Controller
         $user = auth()->user();
 
         if (request()->wantsJson() || request()->ajax()) {
+            if (request()->hasSession()) {
+                request()->session()->reflash();
+            }
+
             $conversations = Conversation::query()
                 ->select([
                     'conversation_id',
@@ -345,6 +349,10 @@ class ConversationController extends Controller
         $isJsonRequest = request()->wantsJson() || request()->ajax();
 
         if ($isJsonRequest) {
+            if (request()->hasSession()) {
+                request()->session()->reflash();
+            }
+
             $conversation->load([
                 'participantOne:user_id,username,avatar_url,account_status',
                 'participantTwo:user_id,username,avatar_url,account_status',
@@ -492,6 +500,10 @@ class ConversationController extends Controller
 
         if (! $this->conversationService->isParticipant($conversation, $user)) {
             abort(403, 'Akses tidak sah.');
+        }
+
+        if ($request->hasSession()) {
+            $request->session()->reflash();
         }
 
         // Mark incoming messages as read since recipient has the conversation active
