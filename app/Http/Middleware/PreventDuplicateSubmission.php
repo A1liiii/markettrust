@@ -357,7 +357,7 @@ class PreventDuplicateSubmission
             return true;
         }
 
-        if ($path === 'logout' || $path === 'fee/preview') {
+        if ($path === 'login' || $path === 'logout' || $path === 'fee/preview') {
             return true;
         }
 

@@ -515,4 +515,31 @@ class IdempotencySubmissionTest extends TestCase
 
         $this->assertEquals(1, SellerPayoutAccount::where('seller_id', $seller->user_id)->count());
     }
+
+    public function test_middleware_allows_immediate_relogin_after_logout(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'relogin_tester@markettrust.local',
+            'password_hash' => bcrypt('Password123!'),
+            'account_status' => 'ACTIVE',
+        ]);
+
+        $login1 = $this->post(route('login'), [
+            'login' => 'relogin_tester@markettrust.local',
+            'password' => 'Password123!',
+        ]);
+        $login1->assertRedirect();
+        $this->assertAuthenticatedAs($user);
+
+        $this->post(route('logout'))->assertRedirect();
+        $this->assertGuest();
+
+        $login2 = $this->post(route('login'), [
+            'login' => 'relogin_tester@markettrust.local',
+            'password' => 'Password123!',
+        ]);
+        $login2->assertRedirect();
+        $login2->assertSessionMissing('warning');
+        $this->assertAuthenticatedAs($user);
+    }
 }
