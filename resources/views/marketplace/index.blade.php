@@ -415,7 +415,7 @@
                                                 @<span>{{ $listing->seller?->username }}</span>
                                             </div>
                                             <div class="text-[10px] text-emerald-600 font-medium">
-                                                ✓ {{ $listing->seller?->seller_transactions_count ?? 0 }} Terjual
+                                                ✓ {{ $listing->sold_count ?? 0 }} Terjual
                                             </div>
                                         </div>
                                     </div>
