@@ -22,7 +22,7 @@ class SendNotificationEmailListener implements ShouldQueue
         $notification = $event->notification;
         $user = $notification->user;
 
-        if (! $user || empty($user->email)) {
+        if (! $user || empty($user->email) || $this->isNonDeliverableTestEmail((string) $user->email)) {
             return;
         }
 
@@ -86,5 +86,45 @@ class SendNotificationEmailListener implements ShouldQueue
 
             throw $e;
         }
+    }
+
+    /**
+     * Cegah pengiriman email SMTP ke alamat dummy/reserved yang pasti memicu bounce di Brevo.
+     */
+    protected function isNonDeliverableTestEmail(string $email): bool
+    {
+        $normalized = strtolower(trim($email));
+
+        if ($normalized === '' || filter_var($normalized, FILTER_VALIDATE_EMAIL) === false) {
+            return true;
+        }
+
+        $atPos = strrpos($normalized, '@');
+        if ($atPos === false) {
+            return true;
+        }
+
+        $domain = substr($normalized, $atPos + 1);
+
+        if ($domain === 'localhost') {
+            return true;
+        }
+
+        foreach (['.test', '.local', '.localhost', '.invalid'] as $reservedSuffix) {
+            if (str_ends_with($domain, $reservedSuffix)) {
+                return true;
+            }
+        }
+
+        $isLiveSmtpOrProduction = app()->isProduction() || config('mail.default') === 'smtp';
+        if ($isLiveSmtpOrProduction) {
+            foreach (['example.com', 'example.net', 'example.org'] as $exampleDomain) {
+                if ($domain === $exampleDomain || str_ends_with($domain, '.'.$exampleDomain)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

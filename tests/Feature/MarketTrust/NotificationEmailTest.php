@@ -191,4 +191,72 @@ class NotificationEmailTest extends TestCase
         $this->assertStringContainsString('http://localhost:8000/transactions/1234', $html);
         $this->assertStringContainsString('Escrow Protected', $html);
     }
+
+    public function test_non_deliverable_test_domains_are_skipped_to_prevent_smtp_bounces(): void
+    {
+        Mail::fake();
+
+        $fakeDomainEmails = [
+            'adm_rio_123@markettrust.test',
+            'cy_settle_admin@markettrust.local',
+            'bot@demo.invalid',
+            'local@localhost',
+        ];
+
+        foreach ($fakeDomainEmails as $index => $email) {
+            $dummyUser = User::factory()->create([
+                'email' => $email,
+                'username' => 'dummy_mail_'.$index,
+            ]);
+
+            $this->notificationService->notify(
+                $dummyUser->user_id,
+                null,
+                NotificationEventType::PAYOUT_READY,
+                'Notifikasi uji ke domain non-routable '.$index,
+                null,
+                true
+            );
+        }
+
+        Mail::assertNothingSent();
+
+        // Pada konfigurasi smtp (live), domain RFC 2606 example.com juga dilewati
+        config()->set('mail.default', 'smtp');
+
+        $exampleUser = User::factory()->create([
+            'email' => 'dummy@example.com',
+            'username' => 'dummy_example_smtp',
+        ]);
+
+        $this->notificationService->notify(
+            $exampleUser->user_id,
+            null,
+            NotificationEventType::PAYOUT_READY,
+            'Notifikasi uji ke example.com saat smtp aktif',
+            null,
+            true
+        );
+
+        Mail::assertNothingSent();
+
+        // Email domain nyata tetap terkirim saat smtp aktif
+        $realUser = User::factory()->create([
+            'email' => 'pembeli@markettrust.store',
+            'username' => 'pembeli_asli',
+        ]);
+
+        $this->notificationService->notify(
+            $realUser->user_id,
+            null,
+            NotificationEventType::PAYOUT_READY,
+            'Notifikasi ke email valid',
+            null,
+            true
+        );
+
+        Mail::assertSent(TransactionalNotificationMail::class, function (TransactionalNotificationMail $mail) use ($realUser): bool {
+            return $mail->hasTo($realUser->email);
+        });
+    }
 }
