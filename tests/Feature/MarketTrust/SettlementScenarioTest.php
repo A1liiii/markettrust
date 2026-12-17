@@ -11,6 +11,7 @@ use App\Models\KeepObligation;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductVariant;
+use App\Models\ReputationEvent;
 use App\Models\SellerPayoutAccount;
 use App\Models\Settlement;
 use App\Models\SettlementAttempt;
@@ -263,5 +264,91 @@ class SettlementScenarioTest extends TestCase
         $this->assertEquals('FAILED', $attempt->status);
         $this->assertEquals('SYSTEM', $attempt->failure_category);
         $this->assertStringContainsString('timeout', $attempt->failure_reason);
+    }
+
+    /**
+     * Regression test: Transaksi COMPLETED otomatis memberikan +10 Pts untuk Seller & Buyer,
+     * mengubah UNREVIEWED menjadi LEGIT, tidak menimpa sanksi PROBLEMATIC, dan backfill bersifat idempoten.
+     */
+    public function test_completed_payout_awards_reputation_points_and_backfill_is_idempotent(): void
+    {
+        SellerPayoutAccount::factory()->bank()->create([
+            'seller_id' => $this->seller->user_id,
+            'is_active' => true,
+        ]);
+
+        // 1. Payout selesai otomatis memberi +10 Pts ke Seller & Buyer serta status LEGIT
+        $transaction = $this->createConfirmedTransaction(100000.0);
+
+        $this->actingAs($this->admin)->post(
+            route('admin.settlements.payout', $transaction),
+            [
+                'execution_outcome' => 'SUCCESS',
+                'reference_no' => 'PAYOUT-REP-001',
+                'note' => 'Payout selesai untuk uji poin reputasi',
+            ]
+        )->assertRedirect(route('admin.transactions.index'));
+
+        $this->assertSame(10, $this->seller->reputation_points);
+        $this->assertSame(10, $this->buyer->reputation_points);
+        $this->assertSame('LEGIT', $this->seller->reputation_status);
+        $this->assertSame('LEGIT', $this->buyer->reputation_status);
+
+        // 2. Jika akun sebelumnya disanksi PROBLEMATIC, transaksi selesai tetap +10 Pts tapi status PROBLEMATIC tidak tertimpa
+        $problematicSeller = User::factory()->create(['username' => 'problematic_seller']);
+        ReputationEvent::create([
+            'user_id' => $problematicSeller->user_id,
+            'event_type' => ReputationEvent::EVENT_ADMIN_MODERATION,
+            'points_delta' => -20,
+            'previous_status' => null,
+            'new_status' => 'PROBLEMATIC',
+            'actor_id' => $this->admin->user_id,
+            'reason' => 'Sanksi moderasi sebelumnya',
+            'event_key' => 'manual_test:problematic:'.$problematicSeller->user_id,
+            'created_at' => now()->subDay(),
+        ]);
+
+        $historicalAgreement = Agreement::create([
+            'created_by' => $this->buyer->user_id,
+            'buyer_id' => $this->buyer->user_id,
+            'seller_id' => $problematicSeller->user_id,
+            'variant_id' => $this->variant->variant_id,
+            'item_title' => 'Historical Completed Item',
+            'item_description' => 'Item historis selesai tanpa event reputasi',
+            'quantity' => 1,
+            'base_price' => 50000.0,
+            'fee_type' => FeeType::EXCLUDE->value,
+            'fee_amount' => 2500.0,
+            'buyer_total' => 52500.0,
+            'seller_net' => 50000.0,
+            'delivery_method' => 'INSTANT',
+            'delivery_within_minutes' => 30,
+            'status' => AgreementStatus::FINALIZED->value,
+            'finalized_at' => now()->subHours(3),
+        ]);
+
+        $historicalTx = Transaction::create([
+            'agreement_id' => $historicalAgreement->agreement_id,
+            'source_type' => TransactionSourceType::MARKETPLACE->value,
+            'status' => TransactionStatus::COMPLETED->value,
+            'payment_due_at' => now()->subHours(4),
+            'delivery_due_at' => now()->subHours(3),
+            'closed_at' => now()->subHours(2),
+        ]);
+
+        // 3. Jalankan command backfill dua kali: pertama mencatat event untuk historicalTx, kedua idempoten (0 tambahan)
+        $this->artisan('reputation:backfill-completed-transactions')
+            ->assertExitCode(0);
+
+        $this->assertSame(-10, $problematicSeller->reputation_points);
+        $this->assertSame('PROBLEMATIC', $problematicSeller->reputation_status);
+        $this->assertSame(20, $this->buyer->reputation_points);
+
+        $this->artisan('reputation:backfill-completed-transactions')
+            ->assertExitCode(0);
+
+        $this->assertSame(-10, $problematicSeller->reputation_points);
+        $this->assertSame(20, $this->buyer->reputation_points);
+        $this->assertSame(2, ReputationEvent::where('transaction_id', $historicalTx->transaction_id)->count());
     }
 }
