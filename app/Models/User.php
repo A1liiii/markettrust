@@ -206,6 +206,10 @@ class User extends Authenticatable
      */
     public function getReputationPointsAttribute(): int
     {
+        if (array_key_exists('reputation_points_sum', $this->attributes)) {
+            return (int) ($this->attributes['reputation_points_sum'] ?? 0);
+        }
+
         return (int) $this->reputationEvents()->sum('points_delta');
     }
 

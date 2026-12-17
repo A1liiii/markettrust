@@ -64,11 +64,15 @@ class AccountModerationRulesTest extends TestCase
     {
         $this->assertSame('ADMIN_MODERATION', ReputationEvent::EVENT_ADMIN_MODERATION);
         $this->assertSame('TRANSACTION_COMPLETED', ReputationEvent::EVENT_TRANSACTION_COMPLETED);
+        $this->assertSame(10, ReputationEvent::POINTS_TRANSACTION_COMPLETED);
 
         $key = ReputationEvent::generateReportEventKey(105);
         $this->assertSame('account_report:105:resolution', $key);
 
         $keyString = ReputationEvent::generateReportEventKey('999');
         $this->assertSame('account_report:999:resolution', $keyString);
+
+        $txKey = ReputationEvent::generateTransactionCompletedEventKey(42, 7);
+        $this->assertSame('transaction:42:completed:user:7', $txKey);
     }
 }

@@ -21,6 +21,11 @@ class ReputationEvent extends Model
         return "account_report:{$reportId}:resolution";
     }
 
+    public static function generateTransactionCompletedEventKey(int|string $transactionId, int|string $userId): string
+    {
+        return "transaction:{$transactionId}:completed:user:{$userId}";
+    }
+
     protected $fillable = [
         'user_id',
         'event_type',
@@ -36,6 +41,8 @@ class ReputationEvent extends Model
     ];
 
     public const EVENT_TRANSACTION_COMPLETED = 'TRANSACTION_COMPLETED';
+
+    public const POINTS_TRANSACTION_COMPLETED = 10;
 
     public const EVENT_ADMIN_MODERATION = 'ADMIN_MODERATION';
 

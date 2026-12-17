@@ -13,6 +13,7 @@ use App\Models\AuditLog;
 use App\Models\EvidenceFile;
 use App\Models\KeepDeduction;
 use App\Models\KeepObligation;
+use App\Models\ReputationEvent;
 use App\Models\Settlement;
 use App\Models\SettlementAttempt;
 use App\Models\Transaction;
@@ -343,6 +344,9 @@ class SettlementService implements SettlementServiceInterface
                 'closed_at' => $now,
             ]);
 
+            // Berikan poin reputasi otomatis (+10 Pts) secara idempoten kepada Seller & Buyer
+            $this->awardCompletedTransactionReputation($lockedTx, (int) $admin->user_id);
+
             TransactionStatusHistory::create([
                 'transaction_id' => $lockedTx->transaction_id,
                 'from_status' => $fromStatus,
@@ -406,6 +410,85 @@ class SettlementService implements SettlementServiceInterface
 
             return $settlement->fresh(['evidenceFiles', 'keepDeductions.keepObligation', 'attempts']);
         });
+    }
+
+    /**
+     * Catat penambahan poin reputasi (+10 Pts) secara idempoten bagi Seller & Buyer
+     * saat transaksi escrow selesai (COMPLETED). Tidak menimpa status sanksi PROBLEMATIC.
+     */
+    public function awardCompletedTransactionReputation(Transaction $transaction, ?int $actorId = null): int
+    {
+        $statusStr = $transaction->status instanceof TransactionStatus
+            ? $transaction->status->value
+            : (string) $transaction->status;
+
+        if ($statusStr !== TransactionStatus::COMPLETED->value) {
+            return 0;
+        }
+
+        $transaction->loadMissing(['agreement.buyer', 'agreement.seller']);
+        $agreement = $transaction->agreement;
+
+        if (! $agreement) {
+            return 0;
+        }
+
+        $itemTitle = (string) ($agreement->item_title ?? 'Produk Digital');
+        $shortTitle = mb_substr($itemTitle, 0, 60);
+        $awardedAt = $transaction->closed_at ?? $transaction->updated_at ?? now();
+
+        $participants = [];
+        if ($agreement->seller) {
+            $participants[(int) $agreement->seller->user_id] = [
+                'user' => $agreement->seller,
+                'role' => 'Penjual',
+            ];
+        }
+        if ($agreement->buyer && ! isset($participants[(int) $agreement->buyer->user_id])) {
+            $participants[(int) $agreement->buyer->user_id] = [
+                'user' => $agreement->buyer,
+                'role' => 'Pembeli',
+            ];
+        }
+
+        $createdCount = 0;
+
+        foreach ($participants as $userId => $entry) {
+            /** @var User $participant */
+            $participant = $entry['user'];
+            $roleLabel = $entry['role'];
+            $eventKey = ReputationEvent::generateTransactionCompletedEventKey($transaction->transaction_id, $userId);
+
+            if (ReputationEvent::where('event_key', $eventKey)->exists()) {
+                continue;
+            }
+
+            $currentStatus = $participant->reputation_status;
+            $newStatus = $currentStatus === 'UNREVIEWED' ? 'LEGIT' : null;
+
+            ReputationEvent::create([
+                'user_id' => $userId,
+                'event_type' => ReputationEvent::EVENT_TRANSACTION_COMPLETED,
+                'points_delta' => ReputationEvent::POINTS_TRANSACTION_COMPLETED,
+                'previous_status' => null,
+                'new_status' => $newStatus,
+                'transaction_id' => $transaction->transaction_id,
+                'report_id' => null,
+                'actor_id' => $actorId,
+                'reason' => sprintf(
+                    'Transaksi escrow #%d (%s) berhasil diselesaikan sebagai %s.',
+                    $transaction->transaction_id,
+                    $shortTitle,
+                    $roleLabel
+                ),
+                'event_key' => $eventKey,
+                'created_at' => $awardedAt,
+            ]);
+
+            $createdCount++;
+        }
+
+        return $createdCount;
     }
 
     /**
