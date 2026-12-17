@@ -190,22 +190,23 @@ describe('TS-14 — Pembatalan & Denda KEEP', () => {
 
   it('TC-12-03: Admin Meninjau Pembatalan dan Menetapkan Seller Bersalah (Menerbitkan denda KEEP Rp 4.000 berstatus OPEN)', () => {
     cy.loginByForm(adminUsername, password);
-    cy.visit('/admin/transactions');
+    cy.visit('/admin/transactions?tab=cancellations');
 
-    cy.contains('Antrean Pengajuan Pembatalan Pasca-Bayar').should('be.visible');
+    cy.contains('Antrean Pengajuan Pembatalan').should('be.visible');
     cy.contains('tr', `#TX-${txPostPayId}`).within(() => {
-      cy.contains('button', 'Tinjau Keputusan').click();
+      cy.contains('button', 'Tinjau Pengajuan').click();
     });
 
     cy.get('#modal-review-cancellation').should('be.visible');
     cy.get('#modal-review-cancellation input[name="decision"][value="APPROVED"]').check({ force: true });
     cy.get('#responsible_party').select('SELLER');
     cy.get('#decision_note').type('Disetujui karena penjual kehabisan stok pasca pembayaran.');
-    cy.contains('#modal-review-cancellation button[type="submit"]', 'Simpan Keputusan Final').click();
+    cy.contains('#modal-review-cancellation button[type="submit"]', 'Simpan Keputusan').click();
 
     cy.get('[data-cy="alert-success"]').should('be.visible');
+    cy.visit('/admin/transactions?tab=keep');
     cy.get('[data-cy="section-keep-obligations"]').within(() => {
-      cy.contains('tr', sellerUsername).should('be.visible').and('contain', 'Rp 4.000').and('contain', 'OPEN');
+      cy.contains('tr', sellerUsername).should('be.visible').and('contain', 'Rp 4.000').and('contain', 'Belum Lunas');
     });
   });
 });

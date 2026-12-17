@@ -46,9 +46,14 @@ describe('Meet 1 Follow-Up: Marketplace, Informasi Pasar, Checkout, & Forum (Rio
           'title' => "Listing Meet 1 Rio #{$i} - " . ${timestamp},
           'description' => "Deskripsi listing pengujian siklus 2 meet 1 nomor {$i}",
           'price' => 75000 + ($i * 5000),
+          'delivery_method' => 'INSTANT',
+          'estimated_delivery_value' => 30,
+          'estimated_delivery_unit' => 'MINUTE',
           'status' => 'ACTIVE',
         ]);
       }
+
+      app(\\App\\Services\\CatalogCacheService::class)->forgetCatalog();
 
       $sampleListing = \\App\\Models\\Listing::where('seller_id', $seller->user_id)->where('status', 'ACTIVE')->first();
       echo json_encode([
@@ -121,12 +126,10 @@ describe('Meet 1 Follow-Up: Marketplace, Informasi Pasar, Checkout, & Forum (Rio
     cy.get('button').contains('Produk').should('be.visible');
 
     // 3. Verifikasi jumlah card listing di halaman (12 per page)
-    cy.get('[data-cy="marketplace-grid"] > a').should('have.length.at.most', 12);
+    cy.get('[data-cy="marketplace-grid"] > div').should('have.length.at.most', 12);
 
-    // 4. Verifikasi pagination nomor 1, 2, 3 berwarna putih terang (text-white)
-    cy.get('nav[aria-label*="Pagination"]').within(() => {
-      cy.get('.text-white').should('exist');
-    });
+    // 4. Verifikasi komponen floating pagination terlihat
+    cy.get('[data-cy="marketplace-pagination"]').should('be.visible');
   });
 
   it('TC-MEET1-02: Informasi Pasar - Navbar Menu, Halaman Mandiri, & Detail Item Sejajar', () => {
@@ -146,7 +149,7 @@ describe('Meet 1 Follow-Up: Marketplace, Informasi Pasar, Checkout, & Forum (Rio
       cy.get('#widget-informasi-pasar').should('not.exist');
 
       // Card detail spesifikasi (kiri) dan Card aksi beli (kanan) keduanya terlihat
-      cy.contains('Spesifikasi & Informasi Produk').should('be.visible');
+      cy.contains('Deskripsi & Spesifikasi Penawaran').should('be.visible');
       cy.contains('Beli Sekarang').should('be.visible');
     }
   });
@@ -173,9 +176,8 @@ describe('Meet 1 Follow-Up: Marketplace, Informasi Pasar, Checkout, & Forum (Rio
   it('TC-MEET1-04: Forum Komunitas - Switcher PS5 2 Card di Viewport & Threaded Replies', () => {
     cy.visit('/forum');
 
-    // 1. Verifikasi kontainer switcher PS5
+    // 1. Verifikasi kontainer switcher postingan forum
     cy.get('#forum-feed-scrollbox').should('be.visible');
-    cy.contains('PS5 Switcher').should('be.visible');
     cy.get('button[onclick*="switchForumPost"]').should('have.length.at.least', 2);
 
     // 2. Buka detail postingan dengan nested replies

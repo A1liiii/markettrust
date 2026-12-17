@@ -169,7 +169,7 @@ describe('TS-11: Penyerahan Produk Digital oleh Seller', { testIsolation: false 
     cy.get('[data-cy="btn-submit-delivery"]').click();
 
     // Verifikasi status transaksi beralih ke DELIVERED
-    cy.contains('Hasil resmi transaksi berhasil diserahkan').should('be.visible');
+    cy.get('[data-cy="alert-success"]').should('be.visible').and('contain', 'Hasil resmi transaksi berhasil diserahkan');
     cy.get('[data-cy="transaction-status-badge"]').should('contain', 'Item Diserahkan');
 
     // Verifikasi ringkasan penyerahan tampil

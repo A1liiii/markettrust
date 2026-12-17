@@ -412,4 +412,41 @@ class MobileNavbarAndRealtimeSyncTest extends TestCase
         $this->assertSame('Pesan ke-6', $messages[0]['content']);
         $this->assertSame('Pesan ke-45', $messages[39]['content']);
     }
+
+    /**
+     * Regression test (BUG-C6-FLASH-001):
+     * Background JSON polling pada /conversations, /conversations/{id}/sync, dan /notifications
+     * tidak boleh mengonsumsi/menghapus flash session (success/warning/error) milik redirect form.
+     */
+    public function test_background_json_polling_preserves_session_flash_messages(): void
+    {
+        $userA = User::factory()->create(['account_status' => 'ACTIVE']);
+        $userB = User::factory()->create(['account_status' => 'ACTIVE']);
+
+        $conversation = Conversation::create([
+            'participant_one_id' => min($userA->user_id, $userB->user_id),
+            'participant_two_id' => max($userA->user_id, $userB->user_id),
+            'created_at' => now(),
+        ]);
+
+        // Simulasikan flash message yang baru di-set oleh form redirect
+        $this->actingAs($userA)
+            ->withSession(['_flash' => ['new' => ['success'], 'old' => []], 'success' => 'Aksi berhasil disimpan.'])
+            ->getJson(route('conversations.index'))
+            ->assertOk();
+
+        $this->assertSame('Aksi berhasil disimpan.', session('success'));
+
+        $this->actingAs($userA)
+            ->getJson(route('conversations.sync', [$conversation->conversation_id, 'after_id' => 0]))
+            ->assertOk();
+
+        $this->assertSame('Aksi berhasil disimpan.', session('success'));
+
+        $this->actingAs($userA)
+            ->getJson(route('notifications.index'))
+            ->assertOk();
+
+        $this->assertSame('Aksi berhasil disimpan.', session('success'));
+    }
 }

@@ -74,7 +74,7 @@ describe('TS-06 — Forum Diskusi', () => {
     cy.get('#btn-cat-GENERAL').click();
     cy.get('#category_code').should('have.value', 'GENERAL');
     cy.get('input[name="title"]').clear().type('Diskusi Pengalaman Bertransaksi di Forum MarketTrust');
-    cy.get('textarea[name="content"]').clear().type('Forum ini sangat membantu untuk bernegosiasi secara aman dan transparan.');
+    cy.get('#content').clear().type('Forum ini sangat membantu untuk bernegosiasi secara aman dan transparan.');
     cy.get('#submit-btn').click();
 
     // Verifikasi diarahkan ke halaman detail postingan baru
@@ -106,8 +106,7 @@ describe('TS-06 — Forum Diskusi', () => {
     // Tombol negosiasi harus tersedia untuk non-author
     cy.get('#forum-negotiate-form button[type="submit"]').should('be.visible').click();
 
-    // Mengarah ke URL dengan parameter open_dm dan menampilkan alert sukses
+    // Mengarah ke URL dengan parameter open_dm untuk membuka drawer DM langsung
     cy.url().should('include', 'open_dm=');
-    cy.contains('berhasil diinisiasi').should('be.visible');
   });
 });

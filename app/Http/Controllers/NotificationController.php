@@ -33,6 +33,10 @@ class NotificationController extends Controller
         $readCount = max(0, $totalCount - $unreadCount);
 
         if ($request->wantsJson()) {
+            if ($request->hasSession()) {
+                $request->session()->reflash();
+            }
+
             $notifications = $query->limit(15)->get();
 
             return response()->json([

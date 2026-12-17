@@ -62,7 +62,8 @@ describe('TS-04: Katalog Admin & Listing Marketplace', { testIsolation: false },
     cy.get('#modal-add-category textarea[name="description"]').type('Deskripsi kategori pengujian otomatis TS-04');
     cy.get('#modal-add-category button[type="submit"]').click();
 
-    // Verifikasi kategori muncul di tabel
+    // Verifikasi kategori muncul di tabel (gunakan filter pencarian agar kebal paginasi katalog)
+    cy.visit(`/admin/catalog?tab=categories&q=${encodeURIComponent(categoryName)}`);
     cy.contains(categoryName).should('be.visible');
 
     // 3. Tambah Produk Master
@@ -77,6 +78,7 @@ describe('TS-04: Katalog Admin & Listing Marketplace', { testIsolation: false },
     cy.get('#modal-add-product button[type="submit"]').click();
 
     // Verifikasi produk muncul di tabel
+    cy.visit(`/admin/catalog?tab=products&q=${encodeURIComponent(productName)}`);
     cy.contains(productName).should('be.visible');
 
     // 4. Tambah Varian Spesifikasi
@@ -92,6 +94,7 @@ describe('TS-04: Katalog Admin & Listing Marketplace', { testIsolation: false },
     cy.get('#modal-add-variant button[type="submit"]').click();
 
     // Verifikasi varian muncul di tabel
+    cy.visit(`/admin/catalog?tab=variants&q=${encodeURIComponent(variantName)}`);
     cy.contains(variantName).should('be.visible');
 
     // Logout Admin

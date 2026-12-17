@@ -89,6 +89,8 @@ describe('TS-08 — Kesepakatan Forum (Agreement)', () => {
 
       $conversation->update(['agreement_id' => $agreement->agreement_id]);
 
+      app(\\App\\Services\\CatalogCacheService::class)->forgetCatalog();
+
       echo json_encode([
         'conversation_id' => $conversation->conversation_id,
         'variant_id' => $variant->variant_id,
@@ -120,7 +122,7 @@ describe('TS-08 — Kesepakatan Forum (Agreement)', () => {
     cy.get('#modal-propose-agreement form').submit();
 
     // Verifikasi lembar kesepakatan muncul dengan nomor revisi
-    cy.contains('Lembar Kesepakatan Transaksi').should('be.visible');
+    cy.contains('Data Kesepakatan Transaksi').should('be.visible');
     cy.contains('Rev #1').should('be.visible');
   });
 
@@ -136,7 +138,7 @@ describe('TS-08 — Kesepakatan Forum (Agreement)', () => {
     cy.get('#modal-revise-agreement form').submit();
 
     // Verifikasi revisi terupdate ke Rev #2
-    cy.contains('Lembar Kesepakatan Transaksi').should('be.visible');
+    cy.contains('Data Kesepakatan Transaksi').should('be.visible');
     cy.contains('Rev #2').should('be.visible');
   });
 
@@ -163,7 +165,8 @@ describe('TS-08 — Kesepakatan Forum (Agreement)', () => {
 
     cy.get('#btn-open-accept-modal').should('be.visible').click();
     cy.get('#modal-accept-agreement').should('be.visible');
-    cy.get('#modal-accept-agreement form').submit();
+    cy.get('#accept-confirmation-check').check({ force: true });
+    cy.get('#btn-confirm-accept-submit').click();
 
     // Verifikasi berhasil membentuk transaksi dan dialihkan ke detail transaksi
     cy.url().should('include', '/transactions/');
