@@ -72,6 +72,11 @@ class Listing extends Model
         return $this->hasMany(Transaction::class, 'listing_id', 'listing_id');
     }
 
+    public function wishlists(): HasMany
+    {
+        return $this->hasMany(Wishlist::class, 'listing_id', 'listing_id');
+    }
+
     /**
      * Scope query untuk listing milik seller tertentu.
      */

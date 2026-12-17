@@ -7,6 +7,7 @@ use App\Http\Requests\Marketplace\MarketplaceSearchRequest;
 use App\Models\Listing;
 use App\Models\ProductVariant;
 use App\Services\CatalogCacheService;
+use App\Services\WishlistService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -16,6 +17,7 @@ class MarketplaceController extends Controller
     public function __construct(
         protected MarketplaceServiceInterface $marketplaceService,
         protected CatalogCacheService $catalogCache,
+        protected WishlistService $wishlistService,
     ) {}
 
     /**
@@ -47,11 +49,21 @@ class MarketplaceController extends Controller
             ? Listing::query()->active()->count()
             : $listings->total();
 
+        $wishlistedListingIds = [];
+        if ($request->user() !== null && ! $request->user()->isAdmin()) {
+            $listingIds = array_map(
+                static fn (Listing $item): int => (int) $item->listing_id,
+                $listings->items()
+            );
+            $wishlistedListingIds = $this->wishlistService->getWishlistedListingIdMap($request->user(), $listingIds);
+        }
+
         return view('marketplace.index', [
             'listings' => $listings,
             'categories' => $categories,
             'filters' => $validated,
             'totalActiveListings' => $totalActiveListings,
+            'wishlistedListingIds' => $wishlistedListingIds,
         ]);
     }
 
@@ -72,10 +84,16 @@ class MarketplaceController extends Controller
         $period = (string) $request->query('period', '30d');
         $marketStats = $this->marketplaceService->getProductMarketStats($listing->variant_id, $period);
 
+        $isWishlisted = false;
+        if ($request->user() !== null && (int) $request->user()->user_id !== (int) $listing->seller_id) {
+            $isWishlisted = $this->wishlistService->isWishlisted($request->user(), $listing);
+        }
+
         return view('marketplace.show', [
             'listing' => $listing,
             'marketStats' => $marketStats,
             'isPreview' => $listing->status !== 'ACTIVE',
+            'isWishlisted' => $isWishlisted,
         ]);
     }
 
