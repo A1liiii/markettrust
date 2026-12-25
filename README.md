@@ -1,58 +1,109 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# MarketTrust
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+MarketTrust adalah marketplace produk digital dengan forum, pesan langsung, dan rekening bersama simulatif. Pembeli dapat memilih penawaran di katalog atau menyepakati harga dan tenggat bersama penjual melalui chat. Kedua jalur menghasilkan catatan transaksi yang dapat ditinjau saat penyerahan, konfirmasi, atau komplain.
 
-## About Laravel
+**PBL Milestone 3 · Kelompok 3 · SIB 3D · Politeknik Negeri Malang · 2026/2027**
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Tim terdiri dari Muhammad Ali Mirza, Muhammad Atabik Zinky, Fadhil Syahidan Arizky, dan Christoforus Avrio Witoberd.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+[Aplikasi demo](https://markettrust.store/) · [Marketplace](https://markettrust.store/marketplace) · [Laporkan kendala](https://github.com/A1liiii/markettrust/issues)
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Pembayaran menggunakan Midtrans Sandbox. Gunakan data fiktif dan simulator saat mencoba transaksi. Jangan mengirim uang sungguhan.
 
-## Learning Laravel
+## Menjalankan aplikasi secara lokal
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+Siapkan Git, PHP 8.5 dengan PDO PostgreSQL dan SQLite, Composer 2, Node.js 22.23.x, npm 10, serta PostgreSQL dengan SSL aktif. Proyek menggunakan Laravel 13 dan Vite. Jalankan perintah berikut dari terminal Bash.
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone https://github.com/A1liiii/markettrust.git
+cd markettrust
+cp .env.example .env
+composer install
+npm ci
+php artisan key:generate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+### Basis data
 
-## Contributing
+Gunakan basis data PostgreSQL baru yang terpisah dari produksi. Misalnya, buat basis data `markettrust_dev` lalu hubungkan klien SQL ke basis data itu sebagai pengguna aplikasi. Jalankan perintah berikut dengan hak membuat skema.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```sql
+CREATE SCHEMA IF NOT EXISTS markettrust AUTHORIZATION CURRENT_USER;
+```
 
-## Code of Conduct
+Atur nilai berikut di `.env`. Isi `DB_USERNAME` dan `DB_PASSWORD` dengan kredensial lokal. Kosongkan `DB_URL` jika menggunakan pengaturan per kolom. Koneksi PostgreSQL dalam [config/database.php](config/database.php) menggunakan `search_path=markettrust` dan `sslmode=require`.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```dotenv
+APP_ENV=local
+APP_URL=http://127.0.0.1:8000
+DB_CONNECTION=pgsql
+DB_URL=
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=markettrust_dev
+MAIL_MAILER=log
+MIDTRANS_IS_PRODUCTION=false
+```
 
-## Security Vulnerabilities
+### Migrasi, katalog, dan server
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+php artisan config:clear
+php artisan migrate
+php artisan db:seed --class=DigitalCatalogExpansionSeeder
+php artisan storage:link
+npm run build
+php artisan serve --host=127.0.0.1 --port=8000
+```
 
-## License
+Buka [halaman utama lokal](http://127.0.0.1:8000). Seeder mengisi katalog produk dan varian. Penjual perlu menerbitkan penawaran agar produk dapat dibeli.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Biarkan server berjalan. Jalankan `php artisan queue:work` di terminal kedua dan `php artisan schedule:work` di terminal ketiga dari direktori proyek. [Penjadwal](routes/console.php) memeriksa tenggat pembayaran, penyerahan, konfirmasi, dan komplain setiap menit.
+
+## Akun uji lokal
+
+Pada instalasi lokal baru, buka [Daftar](http://127.0.0.1:8000/register) dan buat ketiga akun di bawah. Pilih kata sandi unik untuk masing-masing akun. Keluar setelah setiap pendaftaran. Identitas ini hanya berlaku di instalasi yang Anda siapkan.
+
+| Peran | Username | Email contoh | Skenario |
+| --- | --- | --- | --- |
+| Pembeli | `buyer_demo` | `buyer@example.com` | Cari penawaran, bayar di Sandbox, lalu periksa hasil. |
+| Penjual | `seller_demo` | `seller@example.com` | Atur rekening uji, terbitkan penawaran, dan serahkan produk. |
+| Admin | `admin_demo` | `admin@example.com` | Periksa transaksi, komplain, dan pencairan simulatif. |
+
+Pembeli dan penjual menggunakan tipe akun `USER`. Untuk menyiapkan admin, pastikan akun ketiga baru saja Anda daftarkan sendiri di basis data lokal yang terisolasi. Jalankan kueri berikut **hanya pada basis data uji tersebut**.
+
+```sql
+UPDATE markettrust.users
+SET account_type = 'ADMIN'
+WHERE username = 'admin_demo' AND email = 'admin@example.com'
+RETURNING username, account_type;
+```
+
+Pastikan tepat satu baris menampilkan `admin_demo` dan `ADMIN`. Masuk kembali lewat [Login](http://127.0.0.1:8000/login) dengan username atau email dan kata sandi yang dibuat tadi. Admin dapat membuka [panel pengelolaan](http://127.0.0.1:8000/admin). Untuk mencoba pembeli dan penjual bersamaan, gunakan dua profil peramban berbeda.
+
+## Integrasi dan alur transaksi
+
+- **Pembayaran** — Isi `MIDTRANS_SERVER_KEY` dan `MIDTRANS_CLIENT_KEY` dengan kunci Sandbox milik penguji. Pertahankan `MIDTRANS_IS_PRODUCTION=false`. Untuk menerima notifikasi, arahkan Midtrans ke URL HTTPS lingkungan uji yang dapat dijangkau dari internet dengan jalur `/api/midtrans/notification`. URL localhost tidak dapat menerima notifikasi dari Midtrans.
+- **Google OAuth** — Untuk login Google, isi `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, dan `GOOGLE_REDIRECT_URI`. Daftarkan URI yang sama dengan jalur `/auth/google/callback` di Google. Login lokal tersedia tanpa OAuth.
+- **Berkas** — Untuk Supabase Storage, isi `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, dan `SUPABASE_BUCKET`. Penyimpanan lokal menggunakan disk publik Laravel.
+- **Email** — Dengan `MAIL_MAILER=log`, periksa log Laravel untuk pesan uji. Simpan seluruh rahasia di lingkungan lokal. Jangan mengunggah `.env`, kunci, atau log berisi data pribadi.
+
+Setelah mengubah konfigurasi, jalankan `php artisan config:clear` dan mulai ulang server serta worker.
+
+1. Penjual memilih varian di katalog, mengisi rincian produk dan harga, lalu menerbitkan penawaran.
+2. Pembeli membuka penawaran atau menyepakati ketentuan di chat, lalu memeriksa tagihan.
+3. Pembeli menyelesaikan pembayaran uji melalui [simulator Midtrans](https://simulator.sandbox.midtrans.com/). Penjual menunggu status pembayaran terkonfirmasi di aplikasi.
+4. Penjual menyerahkan produk digital. Pembeli memeriksa hasil sebelum mengonfirmasi atau mengajukan komplain beserta bukti.
+5. Admin memeriksa transaksi dan mencatat pencairan simulatif setelah konfirmasi. Jika ada komplain, admin meninjau bukti terlebih dahulu.
+
+## Pengujian
+
+Gunakan lingkungan uji yang terpisah dari produksi. [PHPUnit](phpunit.xml) dikonfigurasi menggunakan SQLite dalam memori. Cypress mengakses server lokal di `http://127.0.0.1:8000` dan dapat mengubah data uji.
+
+```bash
+php artisan test
+npx cypress install
+npm run cypress:run
+```
+
+Instalasi biner Cypress dilakukan secara eksplisit karena [konfigurasi npm](.npmrc) menonaktifkan skrip instalasi otomatis. Catatan pengujian terdahulu tersedia di [docs](docs/).
