@@ -10,6 +10,17 @@ Tim terdiri dari Muhammad Ali Mirza, Muhammad Atabik Zinky, Fadhil Syahidan Ariz
 
 Pembayaran menggunakan Midtrans Sandbox. Gunakan data fiktif dan simulator saat mencoba transaksi. Jangan mengirim uang sungguhan.
 
+## Kontribusi tim
+
+Tabel ini merangkum 38 pull request (PR) yang digabungkan hingga PR #38 berdasarkan pembuat PR. Tautan di kolom terakhir menunjukkan contoh perubahan yang dapat diperiksa. Pekerjaan bersama, pengujian, dokumentasi, dan integrasi juga berkontribusi pada hasil akhir.
+
+| Anggota | Akun GitHub | PR digabung | Contoh pekerjaan |
+| --- | --- | ---: | --- |
+| Muhammad Ali Mirza | A1liiii | 19 | Integrasi Midtrans, rekonsiliasi pembayaran, pencairan, dan pengembalian dana ([#12](https://github.com/A1liiii/markettrust/pull/12), [#18](https://github.com/A1liiii/markettrust/pull/18), [#25](https://github.com/A1liiii/markettrust/pull/25)) |
+| Muhammad Atabik Zinky | Muhammad-Zinky | 9 | Rekening pencairan penjual, lampiran pesan, dan penghitung produk terjual ([#14](https://github.com/A1liiii/markettrust/pull/14), [#17](https://github.com/A1liiii/markettrust/pull/17), [#38](https://github.com/A1liiii/markettrust/pull/38)) |
+| Fadhil Syahidan Arizky | F4dhil54 | 4 | Katalog penjual, penyerahan produk, dan pratinjau foto ([#4](https://github.com/A1liiii/markettrust/pull/4), [#16](https://github.com/A1liiii/markettrust/pull/16), [#35](https://github.com/A1liiii/markettrust/pull/35)) |
+| Christoforus Avrio Witoberd | AvrioWitoberd | 6 | Forum, notifikasi, pencarian, dan filter marketplace ([#5](https://github.com/A1liiii/markettrust/pull/5), [#13](https://github.com/A1liiii/markettrust/pull/13), [#33](https://github.com/A1liiii/markettrust/pull/33), [#36](https://github.com/A1liiii/markettrust/pull/36)) |
+
 ## Menjalankan aplikasi secara lokal
 
 Siapkan Git, PHP 8.5 dengan PDO PostgreSQL dan SQLite, Composer 2, Node.js 22.23.x, npm 10, serta PostgreSQL dengan SSL aktif. Proyek menggunakan Laravel 13 dan Vite. Jalankan perintah berikut dari terminal Bash.
